@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { memberComments } from '@/core/comments';
 import { formatShortDate } from '@/core/dates';
@@ -22,24 +22,39 @@ export interface LetterState {
 
 type Load = { state: 'loading' } | { state: 'ready'; letter: AbsenceRequest } | { state: 'missing' } | { state: 'failed'; error: string };
 
-/** The letter for `code`, fetched from the server unless the screen before passed it along. */
+/**
+ * The letter for `code`, always fetched from the server. A letter the screen
+ * before passed along shows at once and is then checked against the server:
+ * it may be an old one (Back and Forward keep it), and HR may have decided since.
+ */
 export function useLetter(code: string, passed: AbsenceRequest | undefined): [Load, (letter: AbsenceRequest) => void, () => void] {
   const { call } = useApp();
   const [load, setLoad] = useState<Load>(() => (passed ? { state: 'ready', letter: passed } : { state: 'loading' }));
   const [attempt, setAttempt] = useState(0);
+  // Counts the letters this screen put up itself (after a withdrawal), which are newer than a fetch started before them.
+  const shown = useRef(0);
   useEffect(() => {
-    if (passed && attempt === 0) return undefined;
     let cancelled = false;
+    const before = shown.current;
     void call<LetterReply>({ action: 'open', code }).then((reply) => {
-      if (cancelled) return;
+      if (cancelled || shown.current !== before) return;
       if (reply.ok) setLoad({ state: 'ready', letter: reply.value.letter });
-      else setLoad(reply.notFound ? { state: 'missing' } : { state: 'failed', error: reply.error });
+      else if (reply.notFound) setLoad({ state: 'missing' });
+      // The server can't be reached: a letter already on screen stays.
+      else setLoad((cur) => (cur.state === 'ready' ? cur : { state: 'failed', error: reply.error }));
     });
     return () => {
       cancelled = true;
     };
-  }, [code, attempt, call, passed]);
-  return [load, (letter) => setLoad({ state: 'ready', letter }), () => setAttempt((n) => n + 1)];
+  }, [code, attempt, call]);
+  return [
+    load,
+    (letter) => {
+      shown.current += 1;
+      setLoad({ state: 'ready', letter });
+    },
+    () => setAttempt((n) => n + 1),
+  ];
 }
 
 /** A letter's loading, missing and failed states. Null when it is ready. */
@@ -87,6 +102,12 @@ export function LetterScreen() {
   const location = useLocation();
   const passed = (location.state as LetterState | null) ?? {};
   const [load, setLetter, retry] = useLetter(code, passed.letter);
+  // "Sent to HR" is said once: the history entry forgets it, so Back and Forward don't say it again.
+  const [fresh] = useState(() => Boolean(passed.fresh));
+  const hasState = location.state !== null;
+  useEffect(() => {
+    if (hasState) navigate(location.pathname, { replace: true, state: null });
+  }, [hasState, navigate, location.pathname]);
   const [confirmWithdraw, setConfirmWithdraw] = useState(false);
   const [busy, setBusy] = useState(false);
 
@@ -133,7 +154,7 @@ export function LetterScreen() {
         }
       />
 
-      {passed.fresh ? (
+      {fresh ? (
         <Notice tone="ok" title="Sent to HR" live>
           Your letter code is <strong className="code-chip">{shownCode}</strong>. Write it down or copy it: enter it on the start screen under “Check my letter” to see
           HR’s decision or comments.{' '}

@@ -53,16 +53,23 @@ export function ReviewScreen() {
   const [photo, setPhoto] = useState(false);
   const [showResolved, setShowResolved] = useState(false);
   const fetched = useRef<string | null>(null);
+  const [fetching, setFetching] = useState(false);
 
+  // The list has no photo and no HR signature: fetch this letter whole, once
+  // for each version of it, so a letter that changed is fetched again.
+  const { act } = app;
   useEffect(() => {
-    if (!req || fetched.current === req.id) return;
+    if (!req) return;
+    const version = `${req.id}@${req.updatedAt}`;
+    if (fetched.current === version) return;
     const needsFull =
       (req.signatureMethod === 'wet-upload' && !req.wetCopyImage) ||
       (req.status === 'approved' && Boolean(req.review) && !req.review?.hrSignature);
     if (!needsFull) return;
-    fetched.current = req.id;
-    void app.act({ action: 'get', id: req.id });
-  }, [req, app]);
+    fetched.current = version;
+    setFetching(true);
+    void act({ action: 'get', id: req.id }).then(() => setFetching(false));
+  }, [req, act]);
 
   const others = useMemo(() => {
     if (!req) return [];
@@ -140,7 +147,7 @@ export function ReviewScreen() {
               Back to queue
             </Button>
             {req.status === 'approved' ? (
-              <Button variant="primary" onClick={() => void printLetter(req, app.db.settings.letter)}>
+              <Button variant="primary" busy={fetching} onClick={() => void printLetter(req, app.db.settings.letter)}>
                 Print / save PDF
               </Button>
             ) : null}

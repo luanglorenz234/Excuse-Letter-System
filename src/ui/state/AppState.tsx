@@ -64,6 +64,26 @@ function dbOf(data: HrData): Db {
   return { requests, absenceSlots: {}, counters: {}, settings: normalizeSettings(data.settings) };
 }
 
+/**
+ * HR's list comes without each letter's photo and HR's signature (the server's
+ * summaryOf); the review screen fetches those for the letter it shows. A letter
+ * that hasn't changed since keeps what was already fetched, so fetching the
+ * list again doesn't take them away.
+ */
+export function keepFetched(before: Db['requests'], after: Db['requests']): Db['requests'] {
+  const out: Record<string, AbsenceRequest> = {};
+  for (const r of Object.values(after)) {
+    const had = before[r.id];
+    if (!had || had.updatedAt !== r.updatedAt) {
+      out[r.id] = r;
+      continue;
+    }
+    const hrSignature = r.review?.hrSignature || had.review?.hrSignature || null;
+    out[r.id] = { ...r, wetCopyImage: r.wetCopyImage || had.wetCopyImage, review: r.review ? { ...r.review, hrSignature } : null };
+  }
+  return out;
+}
+
 const userOf = (a: HrAccount): User => ({ uid: a.uid, email: a.email, name: a.name || a.email, role: 'hr' });
 
 /** HR's letters are fetched again when the window comes back after this long, so new ones show up. */
@@ -79,6 +99,9 @@ export function AppStateProvider({ platform, backend, children }: { platform: Pl
   const [session, setSession] = useState<Session>({ state: 'starting' });
   const toasts = useToasts();
   const ticket = useRef(0);
+  /** Counts HR's saved actions, so a list fetched before one isn't shown after it. */
+  const acted = useRef(0);
+  const loadRef = useRef<(who: HrAccount | null, quiet: boolean) => Promise<void>>(async () => {});
   const loadedAt = useRef(0);
   const account = useRef<HrAccount | null>(null);
 
@@ -90,6 +113,7 @@ export function AppStateProvider({ platform, backend, children }: { platform: Pl
   const load = useCallback(
     async (who: HrAccount | null, quiet: boolean) => {
       const mine = ++ticket.current;
+      const actedBefore = acted.current;
       if (!quiet) setSession({ state: 'starting' });
       const next: Session = who
         ? await backend.hrCall<HrData>({ action: 'load' }).then((r) => (r.ok ? { state: 'hr', account: who, db: dbOf(r.value) } : { state: 'failed', error: r.error, account: who }))
@@ -99,15 +123,20 @@ export function AppStateProvider({ platform, backend, children }: { platform: Pl
         notify(`Couldn't fetch the letters: ${next.error}`, 'warn');
         return;
       }
+      // HR saved something while this was on its way: it may be from before that, so fetch again.
+      if (quiet && acted.current !== actedBefore) return loadRef.current(who, true);
       loadedAt.current = Date.now();
-      setSession(next);
+      setSession((s) =>
+        next.state === 'hr' && s.state === 'hr' && s.account.uid === next.account.uid
+          ? { ...next, db: { ...next.db, requests: keepFetched(s.db.requests, next.db.requests) } }
+          : next,
+      );
     },
     [backend, notify],
   );
 
   // Subscribed once per backend: subscribing calls back at once, so subscribing
   // again on every render would fetch, render and subscribe again without end.
-  const loadRef = useRef(load);
   loadRef.current = load;
   useEffect(
     () =>
@@ -138,6 +167,7 @@ export function AppStateProvider({ platform, backend, children }: { platform: Pl
         return false;
       }
       const changes = reply.changes;
+      if (changes) acted.current += 1;
       if (changes) setSession((s) => (s.state === 'hr' ? { ...s, db: applyChanges(s.db, changes) } : s));
       if (reply.message) notify(reply.message);
       return true;
