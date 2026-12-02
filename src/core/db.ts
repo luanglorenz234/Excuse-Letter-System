@@ -17,7 +17,7 @@ import { LETTER_BLOCKS, LETTER_FORMAT_VERSION } from './types';
 /** The two formats as HR's 2026 "Notice of Absence" letters word them. Fixed: HR doesn't edit the wording. */
 export const DEFAULT_FORMATS: Readonly<Record<MemberType, FormatWording>> = {
   intern: {
-    salutation: 'Good day,',
+    salutation: 'Dear Ma’am Jean:',
     apologyParagraph:
       'I kindly ask for your understanding and I apologize for any inconvenience my absence may cause. I will make sure to complete or properly coordinate my pending tasks before leaving.',
     apologyParagraphGroup:

@@ -356,7 +356,7 @@ function RequestForm({ existing }: { existing: AbsenceRequest | null }) {
                   onChange={(e) => set('reasonDetails', e.target.value)}
                   placeholder={input.groupMode ? 'e.g. We have a meeting with our department chairperson for our capstone project on the said date.' : 'e.g. I have a meeting with our department chairperson for our capstone project on the said date.'}
                 />
-                <span className="field__hint">It finishes the first sentence: "…permission to be absent on [date] as …". Check how it reads in the preview.</span>
+                <span className="field__hint">It finishes the first sentence: "…permission to be absent on [date] …". Check how it reads in the preview.</span>
               </div>
             </div>
           </Card>

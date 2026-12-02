@@ -54,7 +54,7 @@ export interface Segment {
   readonly placeholder?: boolean;
 }
 
-/** Words a reason may start with that read wrong capitalised after "as". Names and "I" keep their capital. */
+/** Words a reason may start with that read better lowercase when continuing the sentence. Names and "I" keep their capital. */
 const LOWERCASE_STARTERS = new Set([
   'my', 'our', 'we', 'the', 'a', 'an', 'there', 'this', 'that', 'it', 'these', 'those',
   'his', 'her', 'their', 'today', 'tomorrow', 'both', 'all', 'each', 'some', 'one',
@@ -63,10 +63,9 @@ const LOWERCASE_STARTERS = new Set([
 const lowerFirst = (s: string) => s.charAt(0).toLowerCase() + s.slice(1);
 
 /**
- * The reason as it continues the opening sentence: "as I have a meeting with
- * our department chairperson … on the said date." Members write it as a
- * sentence; this joins it on, so "Our department is…" becomes "as our
- * department is…", and one that already starts with "because" keeps it.
+ * The reason as it continues the opening sentence after the date.
+ * Members write it as a sentence; this ensures ending punctuation and
+ * lowercases common starters so it flows naturally after the date.
  */
 export function reasonClause(reason: string): string | null {
   const r = reason.trim().replace(/\s+/g, ' ');
@@ -74,13 +73,13 @@ export function reasonClause(reason: string): string | null {
   const ended = /[.!?]["'”’)]*$/.test(r) ? r : `${r}.`;
   if (/^(as|because|since|due to)\b/i.test(ended)) return lowerFirst(ended);
   const first = (ended.split(/[\s,]/)[0] ?? '').toLowerCase();
-  return `as ${LOWERCASE_STARTERS.has(first) ? lowerFirst(ended) : ended}`;
+  return LOWERCASE_STARTERS.has(first) ? lowerFirst(ended) : ended;
 }
 
 /**
  * The first paragraph: the request, the date(s) and the reason in one sentence.
- *   Intern:   "I am respectfully requesting permission to take a leave of absence on Tuesday, October 27, 2026 as …"
- *   Employee: "I am writing to respectfully request permission to be absent from work tomorrow, Friday, November 06, 2026, as …"
+ *   Intern:   "I am respectfully requesting permission to take a leave of absence on Tuesday, October 27, 2026 …"
+ *   Employee: "I am writing to respectfully request permission to be absent from work tomorrow, Friday, November 06, 2026, …"
  */
 export function openingSegments(req: AbsenceRequest, letterYmd: string): Segment[] {
   const employee = req.memberType === 'employee';
@@ -138,7 +137,7 @@ export function openingSegments(req: AbsenceRequest, letterYmd: string): Segment
   t(employee ? ', ' : ' ');
   const clause = reasonClause(req.reasonDetails);
   if (clause) v(clause);
-  else out.push({ text: 'as [the reason for the absence, 30 to 400 characters].', placeholder: true });
+  else out.push({ text: '[the reason for the absence, 30 to 400 characters].', placeholder: true });
   return out;
 }
 

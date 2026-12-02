@@ -110,7 +110,7 @@ export function Letter({ request: req, settings, highlight = true, clean = false
       {overlay && !clean ? <div className="a4-overlay">{overlay}</div> : null}
 
       <div className={`a4-content a4-content--${employee ? 'employee' : 'intern'}`} ref={content}>
-        <p className="a4-block" {...block('date')}>
+        <p className="a4-block a4-bold" {...block('date')}>
           {formatLetterDate(letterYmd)}
         </p>
 
