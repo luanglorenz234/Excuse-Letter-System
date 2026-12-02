@@ -77,7 +77,9 @@ export function Letter({ request: req, settings, highlight = true, clean = false
   const letterYmd = letterDateYmd(req);
   const approved = req.status === 'approved';
   const wet = req.signatureMethod !== 'digital';
-  const hrSig = approved ? safeImageSrc(req.review?.hrSignature) : '';
+  // A hand-signed letter is signed by hand all the way: HR's drawn signature
+  // isn't put on it either, so every signature space stays empty for ink.
+  const hrSig = approved && !wet ? safeImageSrc(req.review?.hrSignature) : '';
   const content = useRef<HTMLDivElement>(null);
 
   // A long reason or a big group can run past the footer: shrink the type a step at a time until it fits.

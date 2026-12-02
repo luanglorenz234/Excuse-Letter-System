@@ -13,6 +13,8 @@ export interface Platform {
    * went, in words to show them.
    */
   saveTextFile(fileName: string, contents: string): Promise<string>;
+  /** Saves a file of bytes the person asked for (a letter as PDF), to the same place. Returns where it went, in words. */
+  saveBinaryFile(fileName: string, contents: Uint8Array, mimeType: string): Promise<string>;
   /** Opens the folder files are saved to, where there is one. */
   readonly openExportFolder: (() => Promise<void>) | null;
 

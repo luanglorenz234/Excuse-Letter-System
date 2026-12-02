@@ -559,7 +559,11 @@ export function decideRequest(db: Db, hr: User, id: string, decision: Decision, 
     return {
       ok: true,
       value: undefined,
-      message: `Approved. Reference no. ${refNo} assigned and HR signature added.`,
+      // A hand-signed letter carries no drawn signatures (Letter.tsx): HR signs its printed copy.
+      message:
+        req.signatureMethod === 'digital'
+          ? `Approved. Reference no. ${refNo} assigned and HR signature added.`
+          : `Approved. Reference no. ${refNo} assigned. This letter is hand-signed: sign the printed copy.`,
       changes: {
         counters: { [year]: { nextRefNo: seq + 1 } },
         requests: [

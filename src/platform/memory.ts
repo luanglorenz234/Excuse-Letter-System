@@ -15,6 +15,10 @@ export function createMemoryPlatform(): MemoryPlatform {
       files.push({ name, contents });
       return name;
     },
+    async saveBinaryFile(name, contents) {
+      files.push({ name, contents: `<${contents.length} bytes>` });
+      return name;
+    },
     openExportFolder: null,
     readLocal: (k) => local.get(k) ?? null,
     writeLocal: (k, v) => void (v === null ? local.delete(k) : local.set(k, v)),

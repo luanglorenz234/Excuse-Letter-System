@@ -40,7 +40,7 @@ pub fn run() {
 
     builder
         .plugin(tauri_plugin_opener::init())
-        .invoke_handler(tauri::generate_handler![files::save_text_file])
+        .invoke_handler(tauri::generate_handler![files::save_text_file, files::save_binary_file])
         .setup(|app| {
             // The window starts hidden (tauri.conf.json) so it can be put back
             // where it was first. Its background is the theme's, so showing it

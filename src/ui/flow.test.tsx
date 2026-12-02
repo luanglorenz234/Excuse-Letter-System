@@ -100,7 +100,7 @@ describe('a letter from the form to approval', () => {
     await signIn(user, 'chico@apg-letters.test');
     await user.click((await screen.findAllByText('Paolo Reyes'))[0] as HTMLElement);
     await user.click(await screen.findByRole('button', { name: 'Approve' }));
-    expect(await screen.findByText('Approved. Reference no. APG-EL-2026-0044 assigned and HR signature added.')).toBeTruthy();
+    expect(await screen.findByText('Approved. Reference no. APG-EL-2026-0044 assigned. This letter is hand-signed: sign the printed copy.')).toBeTruthy();
     await signOut(user);
 
     // The filer sees it approved, with its reference number.
@@ -108,6 +108,7 @@ describe('a letter from the form to approval', () => {
     await user.click(screen.getByRole('button', { name: 'Check my letter' }));
     expect(await screen.findByText('Reference APG-EL-2026-0044')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Print / save PDF' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Download PDF' })).toBeTruthy();
   }, 30_000);
 
   it('says so when a code matches no letter', async () => {

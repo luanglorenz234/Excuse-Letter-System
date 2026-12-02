@@ -8,6 +8,7 @@ import type { AbsenceRequest, Db } from '@/core/types';
 import { Button, Card, EmptyState, Notice, Pill } from '../components';
 import { safeImageSrc } from '../letter/Letter';
 import { LetterComments } from '../letter/LetterComments';
+import { DownloadPdfButton } from '../letter/DownloadPdfButton';
 import { printLetter } from '../letter/print';
 import { PageHeader } from '../App';
 import { useApp } from '../state/AppState';
@@ -147,9 +148,12 @@ export function ReviewScreen() {
               Back to queue
             </Button>
             {req.status === 'approved' ? (
-              <Button variant="primary" busy={fetching} onClick={() => void printLetter(req, app.db.settings.letter)}>
-                Print / save PDF
-              </Button>
+              <>
+                <DownloadPdfButton request={req} settings={app.db.settings.letter} disabled={fetching} />
+                <Button variant="primary" busy={fetching} onClick={() => void printLetter(req, app.db.settings.letter)}>
+                  Print / save PDF
+                </Button>
+              </>
             ) : null}
           </>
         }

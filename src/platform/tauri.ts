@@ -31,6 +31,14 @@ export function createTauriPlatform(): Platform {
         throw message(err);
       }
     },
+    async saveBinaryFile(fileName, contents) {
+      try {
+        // Sent as the call's raw body, so a PDF of a few hundred KB isn't turned into a JSON array.
+        return await invoke<string>('save_binary_file', contents, { headers: { 'x-file-name': encodeURIComponent(fileName) } });
+      } catch (err) {
+        throw message(err);
+      }
+    },
     async openExportFolder() {
       await openPath(await join(await downloadDir(), EXPORT_FOLDER));
     },

@@ -7,6 +7,7 @@ import type { AbsenceRequest } from '@/core/types';
 import type { LetterReply } from '@/server/handlers';
 import { Button, Card, EmptyState, Notice } from '../components';
 import { LetterComments } from '../letter/LetterComments';
+import { DownloadPdfButton } from '../letter/DownloadPdfButton';
 import { printLetter } from '../letter/print';
 import { PageHeader } from '../App';
 import { useApp } from '../state/AppState';
@@ -195,9 +196,12 @@ export function LetterScreen() {
                   </Button>
                 ) : null}
                 {req.status === 'approved' ? (
-                  <Button variant="primary" onClick={() => void printLetter(req, app.db.settings.letter)}>
-                    Print / save PDF
-                  </Button>
+                  <>
+                    <Button variant="primary" onClick={() => void printLetter(req, app.db.settings.letter)}>
+                      Print / save PDF
+                    </Button>
+                    <DownloadPdfButton request={req} settings={app.db.settings.letter} />
+                  </>
                 ) : null}
                 {req.status === 'submitted' ? (
                   confirmWithdraw ? (
