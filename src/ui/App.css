@@ -329,6 +329,10 @@
   color: var(--text-muted);
   font-size: var(--text-caption);
 }
+.cell-sub code {
+  color: var(--gold);
+  font-weight: 700;
+}
 .filters {
   display: flex;
   flex-wrap: wrap;
