@@ -97,8 +97,7 @@
 /* Signatures: two lines of space above each name, the image sitting on the name. */
 .a4-signers--group {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  column-gap: 24px;
+  grid-template-columns: 1fr;
 }
 .a4-noted { margin-top: var(--line); }
 .a4-sig { position: relative; height: calc(var(--line) * 2); }

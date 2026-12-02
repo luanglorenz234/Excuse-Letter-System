@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { formatShortDate } from '@/core/dates';
 import { formatLetterDate, letterDateYmd, notedByFor, openingSegments, signsInApp, wordingFor, type Segment } from '@/core/letter';
-import { isGroupRequest, requestMembers, type LetterMember } from '@/core/requests';
+import { requestMembers, type LetterMember } from '@/core/requests';
 import type { AbsenceRequest, LetterBlock, LetterSettings } from '@/core/types';
 import './letter.css';
 
@@ -72,7 +72,7 @@ export function Letter({ request: req, settings, highlight = true, clean = false
   const wording = wordingFor(req);
   const notedBy = notedByFor(req, settings);
   const employee = req.memberType === 'employee';
-  const group = isGroupRequest(req);
+  const group = req.isGroup;
   const members = requestMembers(req);
   const letterYmd = letterDateYmd(req);
   const approved = req.status === 'approved';

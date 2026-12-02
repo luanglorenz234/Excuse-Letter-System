@@ -246,7 +246,7 @@ export function buildDraft(input: DraftInput, base: AbsenceRequest | null, now: 
     signatureMethod: input.signatureMethod,
     internSignature: input.signatureMethod === 'digital' ? input.internSignature : '',
     wetCopyImage: input.signatureMethod === 'wet-upload' ? input.wetCopyImage : '',
-    isGroup: groupMembers.length > 0,
+    isGroup: input.groupMode,
     groupMembers,
     memberUids: [],
     status: base?.status ?? 'draft',

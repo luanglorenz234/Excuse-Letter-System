@@ -7,7 +7,6 @@
 
 import { DEFAULT_FORMATS } from './db';
 import { addDaysYmd, countWeekdays, parseLocalDate, toYmd, todayYmd } from './dates';
-import { isGroupRequest } from './requests';
 import type { AbsenceRequest, FormatWording, LetterSettings, NotedBy } from './types';
 
 /** "November 05, 2026": the new letters pad the day. */
@@ -83,7 +82,7 @@ export function reasonClause(reason: string): string | null {
  */
 export function openingSegments(req: AbsenceRequest, letterYmd: string): Segment[] {
   const employee = req.memberType === 'employee';
-  const we = isGroupRequest(req);
+  const we = req.isGroup;
   const out: Segment[] = [];
   const t = (text: string) => out.push({ text });
   const v = (text: string) => out.push({ text, typed: true });

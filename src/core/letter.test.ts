@@ -60,6 +60,8 @@ describe('the 2026 letter wording', () => {
   });
 
   it('a group letter speaks as "we"', () => {
+    const emptyGroup = request('intern', { groupMode: true, groupMembers: [], reasonDetails: 'We have our capstone defense at the university.' });
+    expect(openingText(emptyGroup, '2026-10-26')).toMatch(/^We are respectfully requesting .* we have our capstone defense at the university\.$/);
     const other: GroupMember = { uid: null, name: 'Kevs Reyes', internId: '', position: 'Intern', department: '', memberType: 'intern', signature: '' };
     const req = request('intern', { groupMode: true, groupMembers: [other], reasonDetails: 'We have our capstone defense at the university.' });
     expect(openingText(req, '2026-10-26')).toMatch(/^We are respectfully requesting .* we have our capstone defense at the university\.$/);
