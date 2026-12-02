@@ -8,6 +8,8 @@
  * on its own in `npm run dev` without Firebase.
  */
 
+// First: the rules' "today" is Manila's, not UTC's (timezone.ts).
+import './timezone';
 import { initializeApp } from 'firebase-admin/app';
 import { getAuth } from 'firebase-admin/auth';
 import { getFirestore } from 'firebase-admin/firestore';
