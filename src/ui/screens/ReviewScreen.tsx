@@ -44,13 +44,53 @@ export function referenceSignatures(db: Db, req: AbsenceRequest): { src: string;
   return refs;
 }
 
+/**
+ * The waiting letter HR goes to after deciding on one: the next in the queue's
+ * order (newest first, as QueueScreen lists them), or null when none is left.
+ */
+export function nextWaiting(requests: Db['requests'], exceptId: string): AbsenceRequest | null {
+  return (
+    Object.values(requests)
+      .filter((r) => r.status === 'submitted' && r.id !== exceptId)
+      .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))[0] ?? null
+  );
+}
+
+/** What HR is asked before a decision that can't be taken back. Returning isn't asked: the member fixes it and sends it again. */
+const CONFIRM: Partial<Record<Decision, { title: string; body: (who: string) => string; yes: string }>> = {
+  approved: {
+    title: 'Approve this letter?',
+    body: (who) => `${who}'s letter gets the next reference number and your signature. It can't be returned or declined afterwards.`,
+    yes: 'Yes, approve',
+  },
+  declined: {
+    title: 'Decline this letter?',
+    body: (who) => `${who} sees it declined, with your remarks, and the dates are freed. A declined letter can't be reopened.`,
+    yes: 'Yes, decline',
+  },
+};
+
+/** "Bigger letter" on the review screen, remembered on this PC. */
+const WIDE_KEY = 'apg-excuse-letters/review-wide-letter';
+
+/** Opened fresh for each letter, so remarks and a pending question never carry over to the next one. */
 export function ReviewScreen() {
+  const { id = '' } = useParams();
+  return <Review key={id} id={id} />;
+}
+
+function Review({ id }: { id: string }) {
   const app = useApp();
   const navigate = useNavigate();
-  const { id = '' } = useParams();
   const req = app.db.requests[id];
   const [remarks, setRemarks] = useState('');
   const [busy, setBusy] = useState<Decision | 'paper' | 'resolve' | null>(null);
+  const [confirming, setConfirming] = useState<Decision | null>(null);
+  const [wide, setWide] = useState(() => app.platform.readLocal(WIDE_KEY) === '1');
+  const toggleWide = () => {
+    app.platform.writeLocal(WIDE_KEY, wide ? null : '1');
+    setWide(!wide);
+  };
   const [photo, setPhoto] = useState(false);
   const [showResolved, setShowResolved] = useState(false);
   const fetched = useRef<string | null>(null);
@@ -121,15 +161,27 @@ export function ReviewScreen() {
     setBusy(null);
   };
 
+  const next = nextWaiting(app.db.requests, req.id);
+  const goNext = () => navigate(next ? paths.review(next.id) : paths.queue);
+
+  const ask = (decision: Decision) => {
+    if (CONFIRM[decision]) setConfirming(decision);
+    else void decide(decision);
+  };
+
   const decide = async (decision: Decision) => {
+    setConfirming(null);
     setBusy(decision);
     const saved = await app.act({ action: 'decide', id: req.id, decision, remarks });
     setBusy(null);
-    if (saved) {
-      setRemarks('');
-      if (decision !== 'approved') navigate(paths.queue);
-    }
+    if (!saved) return;
+    setRemarks('');
+    // An approved letter stays open to print; otherwise straight on to the next one waiting.
+    if (decision === 'approved') return;
+    if (!next) app.notify('No more letters waiting.');
+    goNext();
   };
+  const question = confirming ? CONFIRM[confirming] : undefined;
 
   const paper = async (received: boolean) => {
     setBusy('paper');
@@ -147,6 +199,11 @@ export function ReviewScreen() {
             <Button variant="ghost" onClick={() => navigate(paths.queue)}>
               Back to queue
             </Button>
+            {!waiting && next ? (
+              <Button variant="ghost" onClick={goNext}>
+                Next waiting letter
+              </Button>
+            ) : null}
             {req.status === 'approved' ? (
               <>
                 <DownloadPdfButton request={req} settings={app.db.settings.letter} disabled={fetching} />
@@ -159,7 +216,7 @@ export function ReviewScreen() {
         }
       />
 
-      <div className="workspace workspace--review">
+      <div className={`workspace workspace--review${wide ? ' workspace--review-wide' : ''}`}>
         <div className="stack">
           {waiting ? (
             <Card
@@ -208,19 +265,35 @@ export function ReviewScreen() {
                       : 'No HR officer is named yet: name one in Settings. Only that account approves and signs letters.'}
                   </Notice>
                 )}
-                <div className="row">
-                  {app.isOfficer ? (
-                    <Button variant="primary" busy={busy === 'approved'} disabled={busy !== null || paperPending || open.length > 0} onClick={() => void decide('approved')}>
-                      Approve
+                {question && confirming ? (
+                  <Notice tone={confirming === 'declined' ? 'warn' : 'info'} title={question.title} live>
+                    <div className="stack stack--tight">
+                      <span>{question.body(namesShort(req))}</span>
+                      <div className="row">
+                        <Button variant="primary" size="small" onClick={() => void decide(confirming)}>
+                          {question.yes}
+                        </Button>
+                        <Button variant="ghost" size="small" onClick={() => setConfirming(null)}>
+                          Cancel
+                        </Button>
+                      </div>
+                    </div>
+                  </Notice>
+                ) : (
+                  <div className="row">
+                    {app.isOfficer ? (
+                      <Button variant="primary" busy={busy === 'approved'} disabled={busy !== null || paperPending || open.length > 0} onClick={() => ask('approved')}>
+                        Approve
+                      </Button>
+                    ) : null}
+                    <Button variant="ghost" busy={busy === 'returned'} disabled={busy !== null} onClick={() => ask('returned')}>
+                      Return for revision
                     </Button>
-                  ) : null}
-                  <Button variant="ghost" busy={busy === 'returned'} disabled={busy !== null} onClick={() => void decide('returned')}>
-                    Return for revision
-                  </Button>
-                  <Button variant="ghost" busy={busy === 'declined'} disabled={busy !== null} onClick={() => void decide('declined')}>
-                    Decline
-                  </Button>
-                </div>
+                    <Button variant="ghost" busy={busy === 'declined'} disabled={busy !== null} onClick={() => ask('declined')}>
+                      Decline
+                    </Button>
+                  </div>
+                )}
               </div>
             </Card>
           ) : (
@@ -313,7 +386,12 @@ export function ReviewScreen() {
         <div className="preview" aria-label="Letter">
           <div className="preview__bar">
             <span>{req.refNo ? `Reference ${req.refNo}` : 'Not yet approved'}</span>
-            <span>Template v{req.templateVersion}</span>
+            <span className="row row--tight">
+              <span>Template v{req.templateVersion}</span>
+              <Button size="small" variant="ghost" aria-pressed={wide} onClick={toggleWide}>
+                {wide ? 'Smaller letter' : 'Bigger letter'}
+              </Button>
+            </span>
           </div>
           <div className="preview__stage">
             <LetterComments

@@ -187,9 +187,10 @@ export function QueueScreen() {
                       tabIndex={0}
                     >
                       <td>
-                        <div className="cell-main">{r.refNo ?? 'Pending'}</div>
+                        {/* Approved: its reference number. Not yet: the letter code, which is how the member and HR talk about it. */}
+                        <div className="cell-main">{r.refNo ?? (r.accessCode ? <code className="cell-code">{formatAccessCode(r.accessCode)}</code> : '—')}</div>
                         <div className="cell-sub">
-                          {r.accessCode ? (
+                          {r.refNo && r.accessCode ? (
                             <>
                               <code>{formatAccessCode(r.accessCode)}</code> · {r.id}
                             </>

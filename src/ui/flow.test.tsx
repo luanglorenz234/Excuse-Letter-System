@@ -100,6 +100,11 @@ describe('a letter from the form to approval', () => {
     await signIn(user, 'chico@apg-letters.test');
     await user.click((await screen.findAllByText('Paolo Reyes'))[0] as HTMLElement);
     await user.click(await screen.findByRole('button', { name: 'Approve' }));
+    // Approving is asked first; Cancel takes it back.
+    expect(await screen.findByText('Approve this letter?')).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Cancel' }));
+    await user.click(await screen.findByRole('button', { name: 'Approve' }));
+    await user.click(await screen.findByRole('button', { name: 'Yes, approve' }));
     expect(await screen.findByText('Approved. Reference no. APG-EL-2026-0044 assigned. This letter is hand-signed: sign the printed copy.')).toBeTruthy();
     await signOut(user);
 
