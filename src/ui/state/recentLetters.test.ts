@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createMemoryPlatform } from '@/platform/memory';
-import { forgetRecentLetter, readRecentLetters, rememberRecentLetter } from './recentLetters';
+import { forgetRecentLetter, isRecentLetter, readRecentLetters, refreshRecentLetter, rememberRecentLetter } from './recentLetters';
 
 function sampleLetter(code: string, name: string, date = '2026-11-27') {
   return {
@@ -32,5 +32,14 @@ describe('recentLetters', () => {
 
     forgetRecentLetter(platform, 'CCC-333');
     expect(readRecentLetters(platform).map((r) => r.code)).toEqual(['FFF666', 'EEE555', 'DDD444', 'BBB222']);
+  });
+
+  it('only refreshes letters someone chose to remember', () => {
+    const platform = createMemoryPlatform();
+    refreshRecentLetter(platform, sampleLetter('AAA111', 'Opened once'));
+    expect(isRecentLetter(platform, 'AAA111')).toBe(false);
+    rememberRecentLetter(platform, sampleLetter('AAA111', 'Old name'));
+    refreshRecentLetter(platform, sampleLetter('aaa-111', 'New name'));
+    expect(readRecentLetters(platform)).toEqual([{ code: 'AAA111', name: 'New name', dates: expect.any(String) }]);
   });
 });

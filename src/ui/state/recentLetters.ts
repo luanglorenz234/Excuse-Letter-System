@@ -68,3 +68,21 @@ export function forgetRecentLetter(platform: Pick<Platform, 'readLocal' | 'write
     readRecentLetters(platform).filter((r) => r.code !== target),
   );
 }
+
+/** Whether a letter code is in this PC's recent list. */
+export function isRecentLetter(platform: Pick<Platform, 'readLocal'>, code: string): boolean {
+  const target = normalizeAccessCode(code);
+  return readRecentLetters(platform).some((r) => r.code === target);
+}
+
+/**
+ * Keeps an already-remembered letter's name and dates current and moves it to
+ * the top. A letter nobody chose to remember stays forgotten: on a shared PC,
+ * the next person must not be able to open it.
+ */
+export function refreshRecentLetter(
+  platform: Pick<Platform, 'readLocal' | 'writeLocal'>,
+  letter: Parameters<typeof rememberRecentLetter>[1],
+): RecentLetter[] {
+  return isRecentLetter(platform, letter.accessCode ?? '') ? rememberRecentLetter(platform, letter) : readRecentLetters(platform);
+}

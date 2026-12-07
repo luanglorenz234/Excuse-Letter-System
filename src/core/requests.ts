@@ -316,35 +316,64 @@ export function canRevise(req: AbsenceRequest | null | undefined): boolean {
   return Boolean(req?.accessCode && REVISABLE.includes(req.status));
 }
 
-/** Why the request can't be submitted yet, or null when it can. */
-export function submitProblem(db: Db, draft: AbsenceRequest, input: DraftInput, editingId: string | null, now: Date): string | null {
-  if (!draft.snapshot.name) return 'Enter your full name.';
-  if (!draft.snapshot.department) return 'Enter your department.';
-  if (draft.memberType === 'employee' && !draft.snapshot.position) return 'Enter your position. It prints under your name on the letter.';
+/** Which part of the form a problem belongs to, so the form can show it under that field. */
+export type FormField = 'name' | 'department' | 'position' | 'date' | 'reason' | 'group' | 'signature' | 'wetCopy';
+
+export interface FormProblem {
+  readonly field: FormField;
+  readonly message: string;
+}
+
+/**
+ * Everything wrong with the form that can be told without the server, in the
+ * form's order: every problem at once, each with the field it belongs to.
+ */
+export function formProblems(draft: AbsenceRequest, input: DraftInput, now: Date): FormProblem[] {
+  const out: FormProblem[] = [];
+  const add = (field: FormField, message: string) => out.push({ field, message });
+  if (!draft.snapshot.name) add('name', 'Enter your full name.');
+  if (draft.memberType === 'employee' && !draft.snapshot.position) add('position', 'Enter your position. It prints under your name on the letter.');
+  if (!draft.snapshot.department) add('department', 'Enter your department.');
+
+  if (input.groupMode && draft.groupMembers.length === 0) add('group', 'Add at least one other person to the group, or choose "Just me".');
+  else if (requestMembers(draft).length > MAX_GROUP_SIZE) add('group', `A group letter can have at most ${MAX_GROUP_SIZE} people.`);
+
+  let dateOk = true;
   if (draft.type === 'multi') {
-    if (!draft.startDate || !draft.endDate || draft.endDate < draft.startDate) return 'Please select a valid start date and end date.';
-    if (draft.days <= 0) return 'The dates you picked contain no weekdays (Mon–Fri).';
+    if (!draft.startDate || !draft.endDate || draft.endDate < draft.startDate) {
+      add('date', 'Please select a valid start date and end date.');
+      dateOk = false;
+    } else if (draft.days <= 0) {
+      add('date', 'The dates you picked contain no weekdays (Mon–Fri).');
+      dateOk = false;
+    }
   } else if (!draft.date) {
-    return 'Please select the date of absence.';
+    add('date', 'Please select the date of absence.');
+    dateOk = false;
   }
   const first = draft.type === 'multi' ? draft.startDate : draft.date;
-  if (first && first < minFilingDate(now)) return 'The date cannot be more than 7 days in the past.';
+  if (dateOk && first && first < minFilingDate(now)) add('date', 'The date cannot be more than 7 days in the past.');
 
   const len = draft.reasonDetails.trim().length;
-  if (len < REASON_MIN || len > REASON_MAX) return `The reason must be ${REASON_MIN} to ${REASON_MAX} characters.`;
-
-  if (input.groupMode && draft.groupMembers.length === 0) return 'Add at least one other person to the group, or choose "Just me".';
-  if (requestMembers(draft).length > MAX_GROUP_SIZE) return `A group letter can have at most ${MAX_GROUP_SIZE} people.`;
+  if (len < REASON_MIN || len > REASON_MAX) add('reason', `The reason must be ${REASON_MIN} to ${REASON_MAX} characters.`);
 
   if (draft.signatureMethod === 'digital') {
-    if (!draft.internSignature) return 'Your signature is required before submitting the letter.';
-    const unsigned = draft.groupMembers.find((m) => !m.signature);
-    if (unsigned) return `${unsigned.name} still needs to sign on their signature pad.`;
+    if (!draft.internSignature) add('signature', 'Your signature is required before submitting the letter.');
+    else {
+      const unsigned = draft.groupMembers.find((m) => !m.signature);
+      if (unsigned) add('signature', `${unsigned.name} still needs to sign on their signature pad.`);
+    }
   }
   if (draft.signatureMethod === 'wet-upload' && !draft.wetCopyImage) {
-    return 'Upload a photo or scan of the hand-signed letter, or choose to hand in the paper copy.';
+    add('wetCopy', 'Upload a photo or scan of the hand-signed letter, or choose to hand in the paper copy.');
   }
+  return out;
+}
 
+/** Why the request can't be submitted yet, or null when it can. */
+export function submitProblem(db: Db, draft: AbsenceRequest, input: DraftInput, editingId: string | null, now: Date): string | null {
+  const first = formProblems(draft, input, now)[0];
+  if (first) return first.message;
   const conflict = findConflict(db, draft, editingId);
   if (conflict) return `Duplicate blocked: ${conflictMessage(conflict, filerKey(draft))}`;
   return null;

@@ -5,7 +5,7 @@ import type { LetterReply } from '@/server/handlers';
 import { Button, Card, Notice, TextInput } from '../components';
 import { useApp } from '../state/AppState';
 import { paths } from '../state/paths';
-import { forgetRecentLetter, readRecentLetters, rememberRecentLetter, type RecentLetter } from '../state/recentLetters';
+import { forgetRecentLetter, readRecentLetters, refreshRecentLetter, type RecentLetter } from '../state/recentLetters';
 
 /** Signed out: interns and employees file or check a letter without an account; HR signs in. */
 export function HomeScreen() {
@@ -33,7 +33,7 @@ export function HomeScreen() {
       setProblem(reply.notFound ? 'No letter has that code. Check it and try again, or ask HR.' : reply.error);
       return;
     }
-    setRecent(rememberRecentLetter(app.platform, reply.value.letter));
+    setRecent(refreshRecentLetter(app.platform, reply.value.letter));
     navigate(paths.letter(reply.value.code), { state: { letter: reply.value.letter } });
   };
 

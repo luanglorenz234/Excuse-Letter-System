@@ -1,16 +1,17 @@
-import { useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { Navigate, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { memberComments } from '@/core/comments';
 import { addDaysYmd, minFilingDate, todayYmd } from '@/core/dates';
-import { DEFAULT_TIME_RANGE, buildDraft, canRevise, inputFrom, type DraftInput } from '@/core/requests';
+import { DEFAULT_TIME_RANGE, buildDraft, canRevise, formProblems, inputFrom, type DraftInput, type FormField } from '@/core/requests';
 import { MAX_GROUP_SIZE, REASON_CATEGORIES, REASON_MAX, REASON_MIN, type AbsenceRequest, type AbsenceType, type GroupMember, type MemberType, type SignatureMethod } from '@/core/types';
 import type { LetterReply } from '@/server/handlers';
-import { Button, Card, Notice, TextInput } from '../components';
+import { Button, Card, Icon, Notice, TextInput } from '../components';
 import { safeImageSrc } from '../letter/Letter';
 import { LetterComments } from '../letter/LetterComments';
 import { printLetter } from '../letter/print';
 import { PageHeader } from '../App';
 import { SignaturePad, compressImageFile } from '../SignaturePad';
+import { Dialog } from '../shared';
 import { useApp } from '../state/AppState';
 import { paths } from '../state/paths';
 import { LetterPlaceholder, useLetter, type LetterState } from './LetterScreen';
@@ -24,6 +25,17 @@ function Segmented<T extends string>({ value, options, onChange, label }: { valu
         </button>
       ))}
     </div>
+  );
+}
+
+/** A problem shown under the part of the form it belongs to. */
+function FieldError({ children }: { children: string | undefined }) {
+  if (!children) return null;
+  return (
+    <p className="field__error">
+      <Icon name="fail" size={16} className="field__error-icon" />
+      <span>{children}</span>
+    </p>
   );
 }
 
@@ -55,6 +67,10 @@ function RequestForm({ existing }: { existing: AbsenceRequest | null }) {
   const [showTimeRange, setShowTimeRange] = useState(() => (existing?.type === 'half' ? Boolean(existing.timeRange?.trim()) : true));
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
+  // Problems show under their fields once Submit was tried, and go away as each is fixed.
+  const [tried, setTried] = useState(false);
+  const [zoom, setZoom] = useState(false);
+  const closeZoom = useCallback(() => setZoom(false), []);
 
   const set = <K extends keyof DraftInput>(key: K, value: DraftInput[K]) => setInput((cur) => ({ ...cur, [key]: value }));
   const setMember = (i: number, patch: Partial<GroupMember>) =>
@@ -63,6 +79,9 @@ function RequestForm({ existing }: { existing: AbsenceRequest | null }) {
   const setMemberType = (memberType: MemberType) => setInput((cur) => ({ ...cur, memberType, groupMembers: cur.groupMembers.map((m) => ({ ...m, memberType })) }));
 
   const draft = useMemo(() => buildDraft(input, existing, new Date()), [input, existing]);
+  const problems = useMemo(() => formProblems(draft, input, new Date()), [draft, input]);
+  const errors: Partial<Record<FormField, string>> = {};
+  if (tried) for (const p of problems) errors[p.field] ??= p.message;
   const comments = useMemo(() => (existing ? memberComments(existing) : []), [existing]);
   const isPending = existing?.status === 'submitted';
   const employee = input.memberType === 'employee';
@@ -95,6 +114,15 @@ function RequestForm({ existing }: { existing: AbsenceRequest | null }) {
   };
 
   const send = async () => {
+    if (problems.length > 0) {
+      setTried(true);
+      setProblem(null);
+      const first = document.querySelector<HTMLElement>(`[data-field="${problems[0]!.field}"]`);
+      first?.scrollIntoView?.({ behavior: 'smooth', block: 'center' });
+      const target = first?.matches('input, textarea, select') ? first : first?.querySelector<HTMLElement>('input, textarea, select, button');
+      target?.focus({ preventScroll: true });
+      return;
+    }
     setBusy(true);
     const reply = existing?.accessCode
       ? await app.call<LetterReply>({ action: 'revise', code: existing.accessCode, input })
@@ -154,11 +182,11 @@ function RequestForm({ existing }: { existing: AbsenceRequest | null }) {
                 <span className="field__hint">Picks the letter's wording and who notes it.</span>
               </div>
               <div className="grid-2">
-                <TextInput label="Full name" value={input.name} onChange={(e) => set('name', e.target.value)} autoComplete="name" placeholder="e.g. Juan A. Dela Cruz" required />
+                <TextInput data-field="name" error={errors.name} label="Full name" value={input.name} onChange={(e) => set('name', e.target.value)} autoComplete="name" placeholder="e.g. Juan A. Dela Cruz" required />
                 {employee ? (
-                  <TextInput label="Position" value={input.position} onChange={(e) => set('position', e.target.value)} placeholder="e.g. Operations Associate" required />
+                  <TextInput data-field="position" error={errors.position} label="Position" value={input.position} onChange={(e) => set('position', e.target.value)} placeholder="e.g. Operations Associate" required />
                 ) : null}
-                <TextInput label="Department" value={input.department} onChange={(e) => set('department', e.target.value)} placeholder="e.g. Information Technology" required />
+                <TextInput data-field="department" error={errors.department} label="Department" value={input.department} onChange={(e) => set('department', e.target.value)} placeholder="e.g. Information Technology" required />
               </div>
             </div>
           </Card>
@@ -179,7 +207,7 @@ function RequestForm({ existing }: { existing: AbsenceRequest | null }) {
               </div>
 
               {input.groupMode ? (
-                <div className="stack stack--tight" aria-label="Group members">
+                <div className="stack stack--tight" aria-label="Group members" data-field="group">
                   <p className="small muted">
                     You are listed first. Add everyone else absent with you for the same reason, up to {MAX_GROUP_SIZE} people in total.
                     {digital ? ' Each person signs on their own pad.' : ' Everyone signs the printed letter.'}
@@ -213,6 +241,7 @@ function RequestForm({ existing }: { existing: AbsenceRequest | null }) {
                       Add a person
                     </Button>
                   </div>
+                  <FieldError>{errors.group}</FieldError>
                 </div>
               ) : null}
 
@@ -231,7 +260,7 @@ function RequestForm({ existing }: { existing: AbsenceRequest | null }) {
               </div>
 
               {input.type === 'multi' ? (
-                <div className="grid-2">
+                <div className="grid-2" data-field="date">
                   <div className="field">
                     <label className="field__label" htmlFor="f-start">
                       Start date
@@ -244,15 +273,17 @@ function RequestForm({ existing }: { existing: AbsenceRequest | null }) {
                     </label>
                     <input id="f-end" type="date" className="field__input" min={minDate} value={input.endDate} onChange={(e) => set('endDate', e.target.value)} />
                   </div>
-                  <p className="small muted">Weekdays counted (Mon–Fri): {draft.days}</p>
+                  <p className="small muted">Weekdays counted (Mon–Fri): {draft.days}. The start can be up to 7 days back.</p>
+                  <FieldError>{errors.date}</FieldError>
                 </div>
               ) : (
-                <div className="field">
+                <div className="field" data-field="date">
                   <label className="field__label" htmlFor="f-date">
                     Date of absence
                   </label>
                   <input id="f-date" type="date" className="field__input" min={minDate} value={input.date} onChange={(e) => set('date', e.target.value)} />
-                  <p className="field__hint">Up to 7 days back.</p>
+                  <FieldError>{errors.date}</FieldError>
+                  <p className="field__hint">Today, a future date, or up to 7 days back.</p>
                 </div>
               )}
 
@@ -338,13 +369,14 @@ function RequestForm({ existing }: { existing: AbsenceRequest | null }) {
                 ) : null}
               </div>
 
-              <div className="field">
+              <div className={`field${errors.reason ? ' field--invalid' : ''}`} data-field="reason">
                 <div className="field__label-row">
                   <label className="field__label" htmlFor="f-details">
                     Reason
                   </label>
                   <span className={`field__count ${reasonLen < REASON_MIN ? 'field__count--bad' : 'field__count--good'}`}>
-                    {reasonLen} / {REASON_MAX} (min {REASON_MIN})
+                    {reasonLen < REASON_MIN ? `${REASON_MIN - reasonLen} more needed · ` : null}
+                    {reasonLen} / {REASON_MAX}
                   </span>
                 </div>
                 <textarea
@@ -356,7 +388,10 @@ function RequestForm({ existing }: { existing: AbsenceRequest | null }) {
                   onChange={(e) => set('reasonDetails', e.target.value)}
                   placeholder={input.groupMode ? 'e.g. We have a meeting with our department chairperson for our capstone project on the said date.' : 'e.g. I have a meeting with our department chairperson for our capstone project on the said date.'}
                 />
-                <span className="field__hint">It finishes the first sentence: "…permission to be absent on [date] …". Check how it reads in the preview.</span>
+                <FieldError>{errors.reason}</FieldError>
+                <span className="field__hint">
+                  {REASON_MIN} to {REASON_MAX} characters. It finishes the first sentence: "…permission to be absent on [date] …". Check how it reads in the preview.
+                </span>
               </div>
             </div>
           </Card>
@@ -373,7 +408,10 @@ function RequestForm({ existing }: { existing: AbsenceRequest | null }) {
                 onChange={(v) => setMethod(v === 'digital' ? 'digital' : wetDelivery)}
               />
               {digital ? (
-                <SignaturePad label="Your signature" value={input.internSignature} onChange={(sig) => set('internSignature', sig)} allowUpload />
+                <div className="stack stack--tight" data-field="signature">
+                  <SignaturePad label="Your signature" value={input.internSignature} onChange={(sig) => set('internSignature', sig)} allowUpload />
+                  <FieldError>{errors.signature}</FieldError>
+                </div>
               ) : (
                 <div className="stack">
                   <ol className="stack stack--tight" style={{ paddingLeft: 20 }}>
@@ -396,7 +434,7 @@ function RequestForm({ existing }: { existing: AbsenceRequest | null }) {
                     onChange={setMethod}
                   />
                   {input.signatureMethod === 'wet-upload' ? (
-                    <div className="stack stack--tight">
+                    <div className="stack stack--tight" data-field="wetCopy">
                       <input
                         type="file"
                         accept="image/*"
@@ -413,6 +451,7 @@ function RequestForm({ existing }: { existing: AbsenceRequest | null }) {
                           }
                         }}
                       />
+                      <FieldError>{errors.wetCopy}</FieldError>
                       <p className="small muted">Take a clear photo of the whole page. Large photos are shrunk automatically.</p>
                       {safeImageSrc(input.wetCopyImage) ? <img className="wet-photo" src={safeImageSrc(input.wetCopyImage)} alt="Signed letter" /> : null}
                     </div>
@@ -436,20 +475,37 @@ function RequestForm({ existing }: { existing: AbsenceRequest | null }) {
               {isPending ? 'Save changes' : existing?.status === 'returned' ? 'Sign and resubmit' : 'Sign and submit'}
             </Button>
           </div>
+          {tried && problems.length > 0 ? (
+            <p className="small muted" role="status">
+              {problems.length === 1 ? '1 thing to fix above.' : `${problems.length} things to fix above.`}
+            </p>
+          ) : null}
           {!existing ? <p className="small muted">After you submit you get a letter code. Write it down: it is the only way back to your letter.</p> : null}
         </div>
 
         <div className="preview" aria-label="Letter preview">
           <div className="preview__bar">
             <span>Live preview · gold marks what you typed{comments.length > 0 ? ' · yellow marks HR comments' : ''}</span>
-            <Button size="small" variant="ghost" onClick={() => void printLetter(draft, app.db.settings.letter)}>
-              Test print / PDF
-            </Button>
+            <span className="row row--tight">
+              <Button size="small" variant="ghost" onClick={() => setZoom(true)}>
+                View full size
+              </Button>
+              <Button size="small" variant="ghost" onClick={() => void printLetter(draft, app.db.settings.letter)}>
+                Test print / PDF
+              </Button>
+            </span>
           </div>
           <div className="preview__stage">
             <LetterComments request={draft} settings={app.db.settings.letter} comments={comments} viewer="member" highlight />
           </div>
         </div>
+        {zoom ? (
+          <Dialog title="Your letter, full size" onClose={closeZoom}>
+            <div className="preview__stage">
+              <LetterComments request={draft} settings={app.db.settings.letter} comments={comments} viewer="member" highlight />
+            </div>
+          </Dialog>
+        ) : null}
       </div>
     </div>
   );

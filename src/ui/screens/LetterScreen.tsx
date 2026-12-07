@@ -12,7 +12,7 @@ import { printLetter } from '../letter/print';
 import { PageHeader } from '../App';
 import { useApp } from '../state/AppState';
 import { paths } from '../state/paths';
-import { rememberRecentLetter } from '../state/recentLetters';
+import { forgetRecentLetter, isRecentLetter, refreshRecentLetter, rememberRecentLetter } from '../state/recentLetters';
 import { StatusPill, datesText, typeText } from '../shared';
 
 /** What the screen that sent here already has: the letter, and whether it was just sent. */
@@ -114,8 +114,16 @@ export function LetterScreen() {
 
   const readyLetter = load.state === 'ready' ? load.letter : null;
   useEffect(() => {
-    if (readyLetter) rememberRecentLetter(app.platform, readyLetter);
+    if (readyLetter) refreshRecentLetter(app.platform, readyLetter);
   }, [app.platform, readyLetter]);
+  // Off unless chosen: on a shared PC the next person could open or withdraw a remembered letter.
+  const [remembered, setRemembered] = useState(() => isRecentLetter(app.platform, code));
+  const toggleRemembered = (on: boolean) => {
+    if (!readyLetter) return;
+    if (on) rememberRecentLetter(app.platform, readyLetter);
+    else forgetRecentLetter(app.platform, readyLetter.accessCode ?? code);
+    setRemembered(on);
+  };
 
   if (load.state !== 'ready') return <LetterPlaceholder load={load} retry={retry} />;
   const req = load.letter;
@@ -184,6 +192,10 @@ export function LetterScreen() {
               {req.status === 'approved' ? <p className="muted">Approved. Print it or save it as a PDF for your records.</p> : null}
               {req.status === 'declined' ? <p className="muted">HR declined this letter.</p> : null}
               {req.status === 'withdrawn' ? <p className="muted">You withdrew this letter. Its dates are free again.</p> : null}
+              <label className="check">
+                <input type="checkbox" checked={remembered} onChange={(e) => toggleRemembered(e.target.checked)} />
+                <span>Remember this letter on this PC (only on your own PC: anyone using it can open the letter)</span>
+              </label>
               {req.review?.remarks && !/^Returned with \d+ comments?/.test(req.review.remarks) ? (
                 <p>
                   “{req.review.remarks}” <span className="muted">— {req.review.byName}, {formatShortDate(req.review.at)}</span>
