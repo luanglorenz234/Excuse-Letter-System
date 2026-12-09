@@ -1,6 +1,6 @@
 [package]
 name = "apg-excuse-letters"
-version = "1.0.0"
+version = "1.1.0"
 description = "APG Excuse Letters: file absence letters, sign them, and have HR approve them"
 authors = ["Alpha Premier Group"]
 edition = "2024"
