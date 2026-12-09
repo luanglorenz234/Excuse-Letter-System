@@ -6,7 +6,7 @@
 //!
 //! - `save_text_file`: the CSV export, into `Downloads\APG Excuse Letters` (files.rs).
 //! - The plugins, each scoped in `capabilities/default.json`: opening that folder,
-//!   one window per PC, and the window's place and size.
+//!   one window per PC, the window's place and size, and updates from GitHub Releases.
 
 mod files;
 
@@ -35,7 +35,10 @@ pub fn run() {
                 tauri_plugin_window_state::Builder::default()
                     .with_state_flags(StateFlags::SIZE | StateFlags::POSITION | StateFlags::MAXIMIZED)
                     .build(),
-            );
+            )
+            // New versions from GitHub Releases (tauri.conf.json plugins.updater), and the restart after.
+            .plugin(tauri_plugin_updater::Builder::new().build())
+            .plugin(tauri_plugin_process::init());
     }
 
     builder

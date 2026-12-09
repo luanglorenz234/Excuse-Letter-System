@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { HashRouter, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
+import { UpdateBanner } from './UpdateBanner';
 import { Button, Sidebar, TitleBar, type IconName, type SidebarNavItem } from './components';
 import { useApp } from './state/AppState';
 import { paths } from './state/paths';
@@ -102,6 +103,7 @@ export function AppShell() {
         <div className="shell__content">
           <TitleBar brandHref="#/" windowControls={windowControls} />
           {testBar}
+          <UpdateBanner />
           <main className="shell__main" id="main">
             <Routes>
               <Route path={paths.home} element={<HomeScreen />} />
@@ -123,6 +125,7 @@ export function AppShell() {
         <div className="shell__content">
           <TitleBar brandHref="#/" windowControls={windowControls} />
           {testBar}
+          <UpdateBanner />
           <main className="shell__main" id="main">
             <NameScreen />
           </main>
@@ -146,6 +149,7 @@ export function AppShell() {
       <div className="shell__content">
         <TitleBar windowControls={windowControls} />
         {testBar}
+          <UpdateBanner />
         <Sidebar
           nav={nav}
           currentKey={navKeyFor(location.pathname)}

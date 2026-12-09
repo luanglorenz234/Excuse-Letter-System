@@ -31,6 +31,19 @@ export interface Platform {
   isMaximized(): Promise<boolean>;
   onMaximizedChange(handler: (maximized: boolean) => void): () => void;
   close(): Promise<void>;
+
+  /**
+   * Looks for a newer version of the desktop app on GitHub Releases. Null where
+   * there is nothing to update: a browser, or tests.
+   */
+  readonly checkForUpdate: (() => Promise<AppUpdate | null>) | null;
+}
+
+/** A newer version of the desktop app, found but not installed yet. */
+export interface AppUpdate {
+  readonly version: string;
+  /** Downloads it, installs it and restarts the app. Reports how far the download is, from 0 to 1. */
+  install(onProgress: (fraction: number) => void): Promise<void>;
 }
 
 let current: Platform | null = null;

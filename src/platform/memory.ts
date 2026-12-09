@@ -20,6 +20,7 @@ export function createMemoryPlatform(): MemoryPlatform {
       return name;
     },
     openExportFolder: null,
+    checkForUpdate: null,
     readLocal: (k) => local.get(k) ?? null,
     writeLocal: (k, v) => void (v === null ? local.delete(k) : local.set(k, v)),
     ...noWindow,

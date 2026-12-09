@@ -40,6 +40,10 @@ jobs:
         run: npm test -- --no-file-parallelism
 
       - name: Build Tauri Windows installer
+        # The updater signature needs the release key (docs/RELEASING.md).
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         run: npm run tauri build -- --bundles nsis --ci
 
       - name: Upload Windows Setup Installer (.exe)

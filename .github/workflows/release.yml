@@ -1,0 +1,71 @@
+name: Release Windows App
+
+# Push a tag like v1.1.0 (see docs/RELEASING.md) and this builds the installer,
+# signs it for the updater, and publishes it on the repo's Releases page with
+# latest.json. Installed apps read latest.json and offer the update.
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: Build and publish the release
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Setup Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Rust build artifacts
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: 'src-tauri -> target'
+
+      - name: Install frontend dependencies
+        run: npm ci
+
+      - name: Check the tag matches the app's version
+        shell: bash
+        run: |
+          want="${GITHUB_REF_NAME#v}"
+          have="$(node -p "require('./src-tauri/tauri.conf.json').version")"
+          if [ "$want" != "$have" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME but the app says $have. Run: npm run release -- $want"
+            exit 1
+          fi
+
+      - name: Run tests
+        run: npm test -- --no-file-parallelism
+
+      - name: Build, sign and publish
+        uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        with:
+          tagName: ${{ github.ref_name }}
+          releaseName: APG Excuse Letters ${{ github.ref_name }}
+          releaseBody: |
+            Download **APG Excuse Letters_*_x64-setup.exe** below and run it. Windows may say "Windows protected your PC": click **More info**, then **Run anyway**.
+
+            Already installed? The app offers this update by itself.
+
+            Found a problem or have an idea? Open an issue: https://github.com/${{ github.repository }}/issues
+          releaseDraft: false
+          prerelease: false
+          args: --bundles nsis

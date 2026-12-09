@@ -9,8 +9,10 @@ import { invoke } from '@tauri-apps/api/core';
 import { downloadDir, join } from '@tauri-apps/api/path';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 import { openPath } from '@tauri-apps/plugin-opener';
+import { relaunch } from '@tauri-apps/plugin-process';
+import { check } from '@tauri-apps/plugin-updater';
 
-import { safeLocal, type Platform } from './index';
+import { safeLocal, type AppUpdate, type Platform } from './index';
 
 /** The folder under Downloads that save_text_file writes to (src-tauri/src/files.rs EXPORT_FOLDER). */
 export const EXPORT_FOLDER = 'APG Excuse Letters';
@@ -62,5 +64,27 @@ export function createTauriPlatform(): Platform {
       };
     },
     close: () => win.close(),
+
+    // The installers and latest.json are on GitHub Releases (src-tauri/tauri.conf.json plugins.updater),
+    // signed with the release key: an installer that isn't signed with it is refused.
+    async checkForUpdate(): Promise<AppUpdate | null> {
+      const found = await check();
+      if (!found) return null;
+      return {
+        version: found.version,
+        async install(onProgress) {
+          let total = 0;
+          let done = 0;
+          await found.downloadAndInstall((event) => {
+            if (event.event === 'Started') total = event.data.contentLength ?? 0;
+            if (event.event === 'Progress') {
+              done += event.data.chunkLength;
+              if (total > 0) onProgress(Math.min(1, done / total));
+            }
+          });
+          await relaunch();
+        },
+      };
+    },
   };
 }

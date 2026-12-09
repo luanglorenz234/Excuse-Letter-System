@@ -22,6 +22,7 @@ export function createBrowserPlatform(): Platform {
       return download(fileName, new Blob([contents], { type: mimeType }));
     },
     openExportFolder: null,
+    checkForUpdate: null,
     ...noWindow,
   };
 }
