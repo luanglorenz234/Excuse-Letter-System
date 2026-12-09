@@ -27,7 +27,11 @@ export interface Tx {
 
 export interface Store {
   transaction<T>(fn: (tx: Tx) => Promise<T>): Promise<T>;
-  /** Every letter, for HR's screens. */
+  /**
+   * Every letter, for HR's list. A store may leave out the signed-letter photo
+   * and HR's signature (see summaryOf): the list never shows them, and the
+   * review screen fetches the whole letter.
+   */
   allRequests(): Promise<AbsenceRequest[]>;
   settings(): Promise<Settings>;
 }

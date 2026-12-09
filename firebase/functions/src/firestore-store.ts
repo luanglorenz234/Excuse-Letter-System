@@ -1,6 +1,6 @@
 import type { DocumentReference, Firestore, Transaction } from 'firebase-admin/firestore';
 import { normalizeRequest } from '@/core/db';
-import type { AbsenceRequest, Changes, Counter, Settings, Slot } from '@/core/types';
+import type { AbsenceRequest, Changes, Counter, Review, Settings, Slot } from '@/core/types';
 import type { Store, Tx } from '@/server/store';
 
 /**
@@ -79,8 +79,12 @@ export class FirestoreStore implements Store {
     if (changes.counters) t.set(this.countersRef, changes.counters, { merge: true });
   }
 
+  /** Without the photo and HR's signature, which are most of a letter's size, so HR's list stays light. */
   async allRequests(): Promise<AbsenceRequest[]> {
-    const all = await this.fs.collection('requests').get();
+    const all = await this.fs
+      .collection('requests')
+      .select(...LIST_FIELDS)
+      .get();
     return all.docs.map((d) => toRequest(d.id, d.data()));
   }
 
@@ -88,6 +92,22 @@ export class FirestoreStore implements Store {
     return (await this.settingsRef.get()).data() as Settings;
   }
 }
+
+/**
+ * The fields HR's list reads: all but wetCopyImage and review.hrSignature.
+ * Typed so that a new letter field must be added here or to LeftOut.
+ */
+type LeftOut = 'id' | 'wetCopyImage' | 'review';
+const TOP_FIELDS = [
+  'refNo', 'uid', 'accessCode', 'memberType', 'snapshot', 'type', 'date', 'startDate', 'endDate', 'days', 'shift', 'timeRange',
+  'hoursImpact', 'reasonCategory', 'reasonDetails', 'signatureMethod', 'internSignature', 'isGroup', 'groupMembers', 'memberUids',
+  'status', 'paperCopy', 'history', 'comments', 'createdAt', 'submittedAt', 'updatedAt', 'templateVersion',
+] as const satisfies readonly Exclude<keyof AbsenceRequest, LeftOut>[];
+type Missing = Exclude<keyof AbsenceRequest, LeftOut | (typeof TOP_FIELDS)[number]>;
+const allListed: [Missing] extends [never] ? true : Missing = true;
+void allListed;
+const REVIEW_FIELDS = ['byUid', 'byName', 'remarks', 'at'] as const satisfies readonly Exclude<keyof Review, 'hrSignature'>[];
+const LIST_FIELDS: string[] = [...TOP_FIELDS, ...REVIEW_FIELDS.map((f) => 'review.' + f)];
 
 function toRequest(id: string, data: Record<string, unknown> | undefined): AbsenceRequest {
   return normalizeRequest({ ...(data ?? {}), id });
