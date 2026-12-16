@@ -264,7 +264,8 @@ export function LetterComments(props: LetterCommentsProps) {
   };
 
   const saveNew = async () => {
-    if (!composing || !onAdd) return;
+    // Ctrl+Enter skips the button, so the same checks as the button: once, and not empty.
+    if (!composing || !onAdd || busy === '__new' || !draft.trim()) return;
     setBusy('__new');
     const ok = await onAdd({ ...composing, body: draft });
     setBusy(null);
@@ -440,7 +441,17 @@ export function LetterComments(props: LetterCommentsProps) {
         </div>
       ) : null}
       <div ref={root} className={`lc${narrow ? ' lc--narrow' : ''}`}>
-        <div ref={page} className="lc__page" onMouseUp={onMouseUp} onMouseDown={() => setPicked(null)} onClick={onClick}>
+        <div
+          ref={page}
+          className="lc__page"
+          onMouseUp={onMouseUp}
+          // Words selected from the keyboard (Shift+arrows with caret browsing, F7) get the same + Comment.
+          onKeyUp={(e) => {
+            if (e.shiftKey || e.key === 'Shift') onMouseUp();
+          }}
+          onMouseDown={() => setPicked(null)}
+          onClick={onClick}
+        >
           <ScaledLetter request={request} settings={settings} highlight={highlight} overlay={overlay} maxWidth={maxWidth} />
           {picked ? (
             <button

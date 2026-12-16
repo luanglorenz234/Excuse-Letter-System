@@ -745,3 +745,24 @@
   background: var(--surface-raised);
   font-size: var(--text-caption);
 }
+
+/* ---- what happens next (letter screen) ---------------------------------- */
+
+.next-steps {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-6);
+  border-radius: var(--radius-row);
+  background: var(--inset);
+}
+.next-steps__list {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding-left: 20px;
+  font-size: var(--text-caption);
+}
+
+.older-note {
+  margin: var(--space-4) 0 0;
+}

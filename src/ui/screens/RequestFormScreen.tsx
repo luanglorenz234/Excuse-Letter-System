@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useMemo, useState, type KeyboardEvent } from 'react';
 import { Navigate, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { memberComments } from '@/core/comments';
 import { addDaysYmd, minFilingDate, todayYmd } from '@/core/dates';
@@ -16,11 +16,29 @@ import { useApp } from '../state/AppState';
 import { paths } from '../state/paths';
 import { LetterPlaceholder, useLetter, type LetterState } from './LetterScreen';
 
+/** A choice of a few options, used like radio buttons: Tab reaches the chosen one, the arrow keys move the choice. */
 function Segmented<T extends string>({ value, options, onChange, label }: { value: T; options: readonly (readonly [T, string])[]; onChange: (v: T) => void; label: string }) {
+  const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
+    const step = e.key === 'ArrowRight' || e.key === 'ArrowDown' ? 1 : e.key === 'ArrowLeft' || e.key === 'ArrowUp' ? -1 : 0;
+    if (!step) return;
+    e.preventDefault();
+    const at = options.findIndex(([v]) => v === value);
+    const next = (at + step + options.length) % options.length;
+    onChange(options[next]![0]);
+    (e.currentTarget.children[next] as HTMLElement | undefined)?.focus();
+  };
   return (
-    <div className="segmented" role="radiogroup" aria-label={label}>
+    <div className="segmented" role="radiogroup" aria-label={label} onKeyDown={onKeyDown}>
       {options.map(([v, text]) => (
-        <button key={v} type="button" role="radio" aria-checked={value === v} className="segmented__option" onClick={() => onChange(v)}>
+        <button
+          key={v}
+          type="button"
+          role="radio"
+          aria-checked={value === v}
+          tabIndex={value === v ? 0 : -1}
+          className="segmented__option"
+          onClick={() => onChange(v)}
+        >
           {text}
         </button>
       ))}

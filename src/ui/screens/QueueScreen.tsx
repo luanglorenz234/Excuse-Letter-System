@@ -8,7 +8,7 @@ import { Button, Card, EmptyState, TextInput } from '../components';
 import { PageHeader } from '../App';
 import { useApp } from '../state/AppState';
 import { paths } from '../state/paths';
-import { PaperTag, StatusPill, datesText, typeText } from '../shared';
+import { OlderLettersNote, PaperTag, StatusPill, datesText, typeText } from '../shared';
 
 const PRESET_REASONS = new Set<string>(REASON_CATEGORIES.filter((c) => c !== 'Other'));
 
@@ -223,6 +223,7 @@ export function QueueScreen() {
             </div>
           )}
         </div>
+        <OlderLettersNote />
       </Card>
     </div>
   );

@@ -1,7 +1,7 @@
 import type { DocumentReference, Firestore, Transaction } from 'firebase-admin/firestore';
 import { normalizeRequest } from '@/core/db';
 import type { AbsenceRequest, Changes, Counter, Review, Settings, Slot } from '@/core/types';
-import type { Store, Tx } from '@/server/store';
+import { OPEN_STATUSES, type Store, type Tx } from '@/server/store';
 
 /**
  * The handlers' store on Firestore:
@@ -80,12 +80,17 @@ export class FirestoreStore implements Store {
   }
 
   /** Without the photo and HR's signature, which are most of a letter's size, so HR's list stays light. */
-  async allRequests(): Promise<AbsenceRequest[]> {
-    const all = await this.fs
-      .collection('requests')
-      .select(...LIST_FIELDS)
-      .get();
-    return all.docs.map((d) => toRequest(d.id, d.data()));
+  async allRequests(since?: string | null): Promise<AbsenceRequest[]> {
+    const requests = this.fs.collection('requests');
+    if (!since) return (await requests.select(...LIST_FIELDS).get()).docs.map((d) => toRequest(d.id, d.data()));
+    // Open letters however old, and the rest changed lately: two single-field queries, no composite index.
+    const [open, recent] = await Promise.all([
+      requests.where('status', 'in', [...OPEN_STATUSES]).select(...LIST_FIELDS).get(),
+      requests.where('updatedAt', '>=', since).select(...LIST_FIELDS).get(),
+    ]);
+    const byId = new Map<string, AbsenceRequest>();
+    for (const d of [...open.docs, ...recent.docs]) byId.set(d.id, toRequest(d.id, d.data()));
+    return [...byId.values()];
   }
 
   async settings(): Promise<Settings> {

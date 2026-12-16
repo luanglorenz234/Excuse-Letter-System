@@ -1,4 +1,4 @@
-import { useMemo, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import type { LetterSettingsInput } from '@/core/settings';
 import { addDaysYmd, todayYmd } from '@/core/dates';
 import { buildDraft, inputFrom } from '@/core/requests';
@@ -67,7 +67,23 @@ export function SettingsScreen() {
   const app = useApp();
   const current = app.db.settings.letter;
   const locked = !app.mayEditSettings;
+  // The settings the form was filled from. When the saved settings change under it (a refresh,
+  // or the officer saving on another PC), an untouched form follows them; an edited one says so
+  // and won't save over them until HR chooses.
+  const [base, setBase] = useState<LetterSettings>(current);
   const [form, setForm] = useState<LetterForm>(() => formFrom(current));
+  const edited = JSON.stringify(form) !== JSON.stringify(formFrom(base));
+  const changedElsewhere = JSON.stringify(formFrom(current)) !== JSON.stringify(formFrom(base));
+  useEffect(() => {
+    if (changedElsewhere && !edited) {
+      setBase(current);
+      setForm(formFrom(current));
+    }
+  }, [changedElsewhere, edited, current]);
+  const reload = () => {
+    setBase(current);
+    setForm(formFrom(current));
+  };
   const [preview, setPreview] = useState<MemberType | null>(null);
   const [busy, setBusy] = useState(false);
   const set = <K extends keyof LetterForm>(key: K, value: LetterForm[K]) => setForm((f) => ({ ...f, [key]: value }));
@@ -80,9 +96,11 @@ export function SettingsScreen() {
 
   const save = async (e: FormEvent) => {
     e.preventDefault();
+    if (changedElsewhere) return;
     setBusy(true);
-    await app.act({ action: 'saveSettings', settings: inputFromForm(form) });
+    const saved = await app.act({ action: 'saveSettings', settings: inputFromForm(form) });
     setBusy(false);
+    if (saved) setBase({ ...current, ...inputFromForm(form) });
   };
 
   return (
@@ -101,6 +119,18 @@ export function SettingsScreen() {
               account can change these settings.
             </Notice>
           )}
+          {changedElsewhere && edited && !locked ? (
+            <Notice tone="warn" title="These settings were changed since you opened them" live>
+              <div className="stack stack--tight">
+                <span>Saving now would undo those changes. Load the saved settings, then make your changes again.</span>
+                <div>
+                  <Button size="small" variant="primary" type="button" onClick={reload}>
+                    Load the saved settings
+                  </Button>
+                </div>
+              </div>
+            </Notice>
+          ) : null}
           <fieldset className="stack" disabled={locked} style={{ border: 0, padding: 0, margin: 0 }}>
           <TextInput
             label="HR officer's sign-in email (approves and signs letters, and changes these settings)"
@@ -154,10 +184,10 @@ export function SettingsScreen() {
           </label>
           {locked ? null : (
             <div className="row">
-              <Button variant="primary" type="submit" busy={busy}>
+              <Button variant="primary" type="submit" busy={busy} disabled={changedElsewhere || !edited}>
                 Save letter settings
               </Button>
-              <Button variant="ghost" type="button" onClick={() => setForm(formFrom(current))}>
+              <Button variant="ghost" type="button" disabled={!edited} onClick={reload}>
                 Discard changes
               </Button>
             </div>

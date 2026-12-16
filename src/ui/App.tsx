@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { HashRouter, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { UpdateBanner } from './UpdateBanner';
 import { Button, Sidebar, TitleBar, type IconName, type SidebarNavItem } from './components';
@@ -11,6 +11,7 @@ import { LetterScreen } from './screens/LetterScreen';
 import { QueueScreen } from './screens/QueueScreen';
 import { ReviewScreen } from './screens/ReviewScreen';
 import { CalendarScreen } from './screens/CalendarScreen';
+import { SummaryScreen } from './screens/SummaryScreen';
 import { SettingsScreen } from './screens/SettingsScreen';
 import { version as APP_VERSION } from '../../package.json';
 import './App.css';
@@ -38,6 +39,7 @@ interface NavDef {
 const HR_NAV: readonly NavDef[] = [
   { key: 'queue', label: 'Review queue', path: paths.queue, icon: 'inbox' },
   { key: 'calendar', label: 'Calendar', path: paths.calendar, icon: 'calendar' },
+  { key: 'summary', label: 'Summary', path: paths.summary, icon: 'records' },
   { key: 'settings', label: 'Settings', path: paths.settings, icon: 'settings' },
 ];
 
@@ -47,14 +49,11 @@ function navKeyFor(pathname: string): string | null {
   return first || null;
 }
 
-const SIDEBAR_KEY = 'apg-excuse-letters/sidebar-collapsed';
-
 export function AppShell() {
   const app = useApp();
   const { user, platform } = app;
   const navigate = useNavigate();
   const location = useLocation();
-  const [collapsed, setCollapsed] = useState(() => platform.readLocal(SIDEBAR_KEY) === '1');
   const [maximized, setMaximized] = useState(false);
 
   useEffect(() => {
@@ -62,24 +61,6 @@ export function AppShell() {
     void platform.isMaximized().then(setMaximized);
     return platform.onMaximizedChange(setMaximized);
   }, [platform]);
-
-  const toggleCollapsed = useCallback(() => {
-    setCollapsed((c) => {
-      platform.writeLocal(SIDEBAR_KEY, c ? '0' : '1');
-      return !c;
-    });
-  }, [platform]);
-
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.ctrlKey && e.key.toLowerCase() === 'b') {
-        e.preventDefault();
-        toggleCollapsed();
-      }
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [toggleCollapsed]);
 
   const windowControls = platform.hasWindowControls
     ? {
@@ -159,8 +140,6 @@ export function AppShell() {
             if (target) navigate(target.href.slice(1));
           }}
           onSignOut={signOut}
-          collapsed={collapsed}
-          onToggleCollapsed={toggleCollapsed}
           dragRegion={platform.hasWindowControls}
           animate
           appVersion={APP_VERSION}
@@ -170,6 +149,7 @@ export function AppShell() {
             <Route path={paths.queue} element={<QueueScreen />} />
             <Route path="/review/:id" element={<ReviewScreen />} />
             <Route path={paths.calendar} element={<CalendarScreen />} />
+            <Route path={paths.summary} element={<SummaryScreen />} />
             <Route path={paths.settings} element={<SettingsScreen />} />
             <Route path="*" element={<Navigate to={paths.queue} replace />} />
           </Routes>

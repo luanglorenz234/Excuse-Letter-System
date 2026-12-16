@@ -1,4 +1,4 @@
-import { useEffect, useRef, type PointerEvent, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type PointerEvent, type ReactNode } from 'react';
 import { Button } from './components';
 import { safeImageSrc } from './letter/Letter';
 
@@ -17,6 +17,7 @@ export interface SignaturePadProps {
 /** A pad to sign on with a mouse, pen or finger. Each finished stroke saves the whole pad as a PNG. */
 export function SignaturePad({ value, onChange, label, small = false, extra, allowUpload = false }: SignaturePadProps) {
   const canvas = useRef<HTMLCanvasElement>(null);
+  const [uploadProblem, setUploadProblem] = useState<string | null>(null);
   const drawn = useRef<string>(''); // what the pad itself last produced
   const drawing = useRef(false);
 
@@ -100,13 +101,18 @@ export function SignaturePad({ value, onChange, label, small = false, extra, all
                 type="file"
                 accept="image/png,image/jpeg"
                 hidden
-                onChange={(e) => {
+                onChange={async (e) => {
                   const file = e.target.files?.[0];
-                  if (!file) return;
-                  const reader = new FileReader();
-                  reader.onload = () => typeof reader.result === 'string' && onChange(reader.result);
-                  reader.readAsDataURL(file);
                   e.target.value = '';
+                  if (!file) return;
+                  setUploadProblem(null);
+                  try {
+                    // A phone photo of a signature is megabytes: shrunk here, not refused at submit.
+                    // PNG keeps a transparent background, so the letterhead shows through.
+                    onChange(await compressImageFile(file, { maxDim: 900, maxChars: SIGNATURE_CHARS, png: file.type === 'image/png' }));
+                  } catch (err) {
+                    setUploadProblem(err instanceof Error ? err.message : String(err));
+                  }
                 }}
               />
             </label>
@@ -117,12 +123,27 @@ export function SignaturePad({ value, onChange, label, small = false, extra, all
           </Button>
         </div>
       </div>
+      {uploadProblem ? (
+        <p className="field__error" role="alert">
+          {uploadProblem}
+        </p>
+      ) : null}
     </div>
   );
 }
 
+/** Under the server's limit for one signature (src/server/parse.ts MAX_SIGNATURE, 200,000). */
+const SIGNATURE_CHARS = 150_000;
+
+interface CompressOptions {
+  readonly maxDim?: number;
+  readonly maxChars?: number;
+  /** Keep it a PNG, transparent background and all, instead of a JPEG on white. */
+  readonly png?: boolean;
+}
+
 /** Shrinks a photo so it fits comfortably in one record (and later one Firestore document, 1 MB). */
-export function compressImageFile(file: File, maxDim = 1600, maxChars = 700_000): Promise<string> {
+export function compressImageFile(file: File, { maxDim = 1600, maxChars = 700_000, png = false }: CompressOptions = {}): Promise<string> {
   return new Promise((resolve, reject) => {
     if (!file.type.startsWith('image/')) {
       reject(new Error('Please choose an image file (JPG or PNG).'));
@@ -143,10 +164,12 @@ export function compressImageFile(file: File, maxDim = 1600, maxChars = 700_000)
           c.height = Math.round(img.height * scale);
           const ctx = c.getContext('2d');
           if (!ctx) break;
-          ctx.fillStyle = '#ffffff';
-          ctx.fillRect(0, 0, c.width, c.height);
+          if (!png) {
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(0, 0, c.width, c.height);
+          }
           ctx.drawImage(img, 0, 0, c.width, c.height);
-          const url = c.toDataURL('image/jpeg', quality);
+          const url = png ? c.toDataURL('image/png') : c.toDataURL('image/jpeg', quality);
           if (url.length <= maxChars) {
             resolve(url);
             return;

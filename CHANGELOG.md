@@ -12,6 +12,20 @@ that section into the new version, and it becomes the release notes on GitHub.
 
 ## Unreleased
 
+### Added
+- **Summary** for HR: approved absences in a month by department and by person, with CSV export.
+- After sending a letter, **What happens next** explains the steps, including that nobody is messaged when HR decides.
+
+### Changed
+- HR's list loads letters from the last 90 days plus every letter still open; **Show older letters** loads the rest.
+- Uploaded signature images are shrunk automatically instead of failing at submit.
+- The arrow keys move between choices like Intern / Employee, and Tab stays inside open dialogs.
+- Limits on wrong letter codes and new letters are counted per internet address, so one person can't lock everyone out.
+
+### Fixed
+- Settings no longer save over changes made since the page was opened.
+- Pressing Ctrl+Enter twice no longer posts the same comment twice.
+
 ## 1.1.0 - 2026-12-09
 
 ### Added

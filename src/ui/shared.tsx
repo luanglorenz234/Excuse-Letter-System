@@ -1,6 +1,6 @@
 /** Small pieces several screens share. */
 
-import { useEffect, useRef, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { formatShortDate } from '@/core/dates';
 import type { AbsenceRequest, RequestStatus } from '@/core/types';
 import { Button, Pill, type Tone } from './components';
@@ -46,14 +46,37 @@ export function typeText(r: AbsenceRequest): string {
 /** A modal over the window. Escape and the backdrop close it. */
 export function Dialog({ title, onClose, actions, children }: { title: ReactNode; onClose: () => void; actions?: ReactNode; children: ReactNode }) {
   const box = useRef<HTMLDivElement>(null);
+  const close = useRef(onClose);
+  close.current = onClose;
   useEffect(() => {
+    // Back to where the keyboard was when the dialog closes.
+    const opener = document.activeElement as HTMLElement | null;
+    box.current?.focus();
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
+      if (e.key === 'Escape') close.current();
+      if (e.key !== 'Tab' || !box.current) return;
+      // Tab stays inside the dialog, going round from the last control to the first.
+      const stops = [...box.current.querySelectorAll<HTMLElement>('button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])')].filter(
+        (el) => !el.hasAttribute('disabled') && el.offsetParent !== null,
+      );
+      if (stops.length === 0) return;
+      const first = stops[0]!;
+      const last = stops[stops.length - 1]!;
+      const inside = box.current.contains(document.activeElement);
+      if (e.shiftKey && (document.activeElement === first || !inside)) {
+        e.preventDefault();
+        last.focus();
+      } else if (!e.shiftKey && (document.activeElement === last || !inside)) {
+        e.preventDefault();
+        first.focus();
+      }
     };
     window.addEventListener('keydown', onKey);
-    box.current?.focus();
-    return () => window.removeEventListener('keydown', onKey);
-  }, [onClose]);
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      opener?.focus?.();
+    };
+  }, []);
   return (
     <div className="dialog" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <div className="dialog__box" role="dialog" aria-modal="true" aria-label={typeof title === 'string' ? title : undefined} tabIndex={-1} ref={box}>
@@ -100,5 +123,30 @@ export function PhotoDialog({ src, title, onClose }: { src: string; title: strin
     <Dialog title={title} onClose={onClose}>
       {safe ? <img src={safe} alt={title} style={{ maxWidth: '100%', background: '#fff' }} /> : <p>No photo.</p>}
     </Dialog>
+  );
+}
+
+/**
+ * Under HR's lists while only recent letters are loaded: says how far back they
+ * go and fetches the rest on request. Nothing once every letter is loaded.
+ */
+export function OlderLettersNote({ before }: { before?: string } = {}) {
+  const app = useApp();
+  const [busy, setBusy] = useState(false);
+  const since = app.lettersSince;
+  // Only where it matters: a month that starts before the loaded range.
+  if (!since || (before !== undefined && before >= since.slice(0, 10))) return null;
+  const show = async () => {
+    setBusy(true);
+    await app.showAllLetters();
+    setBusy(false);
+  };
+  return (
+    <p className="small muted older-note">
+      Showing letters changed since {formatShortDate(since)}, and every letter still waiting or returned.{' '}
+      <Button size="small" variant="link" busy={busy} onClick={() => void show()}>
+        Show older letters
+      </Button>
+    </p>
   );
 }

@@ -186,6 +186,30 @@ describe('HR, signed in', () => {
     expect(other).toMatchObject({ isOfficer: false, mayEditSettings: false });
   });
 
+  it('loads recent and open letters by default, and every letter when asked', async () => {
+    const db = seedDb();
+    const sample = Object.values(db.requests)[0]!;
+    const old = '2025-01-10T09:00:00.000Z';
+    const store = new MemoryStore({
+      ...db,
+      requests: {
+        ...db.requests,
+        oldClosed: { ...sample, id: 'oldClosed', status: 'approved', updatedAt: old },
+        oldOpen: { ...sample, id: 'oldOpen', status: 'submitted', updatedAt: old },
+      },
+    });
+
+    const recent = ok<HrData>(await hrCall(store, OFFICER, { action: 'load' }, NOW)).value;
+    expect(recent.since).toBe(new Date(NOW.getTime() - 90 * 86_400_000).toISOString());
+    const ids = recent.requests.map((r) => r.id);
+    expect(ids).toContain('oldOpen');
+    expect(ids).not.toContain('oldClosed');
+
+    const all = ok<HrData>(await hrCall(store, OFFICER, { action: 'load', all: true }, NOW)).value;
+    expect(all.since).toBeNull();
+    expect(all.requests.map((r) => r.id)).toContain('oldClosed');
+  });
+
   it('strips heavy images in load and returns the full letter on get', async () => {
     const store = new MemoryStore(seedDb());
     const submitted = letterOf(

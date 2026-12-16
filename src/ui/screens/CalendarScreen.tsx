@@ -7,6 +7,7 @@ import { Button, Card } from '../components';
 import { PageHeader } from '../App';
 import { useApp } from '../state/AppState';
 import { paths } from '../state/paths';
+import { OlderLettersNote } from '../shared';
 
 type CalFilter = 'all' | 'approved' | 'submitted';
 
@@ -109,6 +110,7 @@ export function CalendarScreen() {
             );
           })}
         </div>
+        <OlderLettersNote before={`${year}-${String(month + 1).padStart(2, '0')}-01`} />
       </Card>
     </div>
   );

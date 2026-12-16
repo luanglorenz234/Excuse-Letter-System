@@ -55,7 +55,10 @@ export interface LetterReply {
 }
 
 export interface HrData {
+  /** Every letter still open, and every other one changed since `since`; every letter when `since` is null. */
   readonly requests: readonly AbsenceRequest[];
+  /** The ISO time the list goes back to, or null when it holds every letter. */
+  readonly since: string | null;
   readonly settings: Settings;
   readonly isOfficer: boolean;
   readonly mayEditSettings: boolean;
@@ -242,8 +245,15 @@ export async function publicCall(store: Store, raw: unknown, now: Date, ids: Ids
 
 // ---- HR, signed in ----------------------------------------------------------------
 
+/**
+ * How far back HR's list goes unless HR asks for every letter. Letters still
+ * waiting or returned are always in it, however old.
+ */
+export const RECENT_DAYS = 90;
+
 export type HrCall =
-  | { readonly action: 'load' }
+  /** `all`: every letter ever filed, not only the recent and open ones. */
+  | { readonly action: 'load'; readonly all?: boolean }
   | { readonly action: 'get'; readonly id: string }
   | { readonly action: 'decide'; readonly id: string; readonly decision: Decision; readonly remarks: string }
   | { readonly action: 'paper'; readonly id: string; readonly received: boolean }
@@ -283,9 +293,12 @@ export async function hrCall(store: Store, hr: User, raw: unknown, now: Date, id
   try {
     const { action, call } = asCall(raw);
     if (action === 'load') {
+      const all = field(call, 'all') === true;
+      const since = all ? null : new Date(now.getTime() - RECENT_DAYS * 86_400_000).toISOString();
       const settings = normalizeSettings(await store.settings());
       const value: HrData = {
-        requests: (await store.allRequests()).map(summaryOf),
+        requests: (await store.allRequests(since)).map(summaryOf),
+        since,
         settings,
         isOfficer: isHrOfficer(settings.letter, hr),
         mayEditSettings: mayEditSettings(settings.letter, hr),

@@ -9,6 +9,8 @@ export const paths = {
   letter: (code: string) => `/letter/${encodeURIComponent(code)}`,
   letterEdit: (code: string) => `/letter/${encodeURIComponent(code)}/edit`,
   calendar: '/calendar',
+  /** HR only: approved absences in a month, by department and person. */
+  summary: '/summary',
   queue: '/queue',
   review: (id: string) => `/review/${encodeURIComponent(id)}`,
   settings: '/settings',

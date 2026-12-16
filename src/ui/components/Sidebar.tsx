@@ -28,8 +28,6 @@ export interface SidebarProps {
   readonly user: SidebarUser;
   readonly onNavigate?: ((key: string) => void) | undefined;
   readonly onSignOut?: (() => void) | undefined;
-  readonly collapsed?: boolean | undefined;
-  readonly onToggleCollapsed?: (() => void) | undefined;
   readonly brandHref?: string | undefined;
   readonly navLabel?: string | undefined;
   readonly dragRegion?: boolean | undefined;

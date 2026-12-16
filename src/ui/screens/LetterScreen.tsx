@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { memberComments } from '@/core/comments';
 import { formatShortDate } from '@/core/dates';
-import { canRevise, formatAccessCode, namesAll } from '@/core/requests';
+import { canRevise, formatAccessCode, isAwaitingPaperCopy, namesAll } from '@/core/requests';
 import type { AbsenceRequest } from '@/core/types';
 import type { LetterReply } from '@/server/handlers';
 import { Button, Card, EmptyState, Notice } from '../components';
@@ -188,7 +188,12 @@ export function LetterScreen() {
                     : 'Revise the letter and send it again.'}
                 </Notice>
               ) : null}
-              {req.status === 'submitted' ? <p className="muted">Waiting for HR. You can still change it, or withdraw it.</p> : null}
+              {req.status === 'submitted' ? (
+                <>
+                  <p className="muted">Waiting for HR. You can still change it, or withdraw it.</p>
+                  <WhatHappensNext letter={req} />
+                </>
+              ) : null}
               {req.status === 'approved' ? <p className="muted">Approved. Print it or save it as a PDF for your records.</p> : null}
               {req.status === 'declined' ? <p className="muted">HR declined this letter.</p> : null}
               {req.status === 'withdrawn' ? <p className="muted">You withdrew this letter. Its dates are free again.</p> : null}
@@ -253,6 +258,25 @@ export function LetterScreen() {
           </div>
         </div>
       </div>
+    </div>
+  );
+}
+
+/** The steps after sending, so nobody waits for a message that never comes. */
+function WhatHappensNext({ letter }: { letter: AbsenceRequest }) {
+  const paper = isAwaitingPaperCopy(letter);
+  return (
+    <div className="next-steps">
+      <span className="field__label">What happens next</span>
+      <ol className="next-steps__list">
+        {paper ? <li>Hand the signed paper copy to HR. HR can only approve once they have it.</li> : null}
+        <li>HR reviews the letter, usually within a working day or two.</li>
+        <li>
+          <strong>You won't get a message</strong> when HR decides. Check back here with your letter code.
+        </li>
+        <li>If HR returns it, their comments show on the letter. Fix it and send it again.</li>
+        <li>Once it's approved, print it or download the PDF for your records.</li>
+      </ol>
     </div>
   );
 }

@@ -1,6 +1,6 @@
 import { applyChanges } from '@/core/db';
 import type { Changes, Db } from '@/core/types';
-import type { Store, Tx } from './store';
+import { isOpenRequest, type Store, type Tx } from './store';
 
 /**
  * The store in memory: the tests, and `npm run dev` without Firebase (the
@@ -47,8 +47,9 @@ export class MemoryStore implements Store {
     return run;
   }
 
-  async allRequests() {
-    return Object.values(this.db.requests);
+  async allRequests(since?: string | null) {
+    const all = Object.values(this.db.requests);
+    return since ? all.filter((r) => isOpenRequest(r) || r.updatedAt >= since) : all;
   }
 
   async settings() {

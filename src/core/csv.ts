@@ -1,7 +1,7 @@
 import { requestMembers } from './requests';
 import type { AbsenceRequest } from './types';
 
-function cell(value: unknown): string {
+export function cell(value: unknown): string {
   return `"${String(value ?? '').replace(/"/g, '""')}"`;
 }
 

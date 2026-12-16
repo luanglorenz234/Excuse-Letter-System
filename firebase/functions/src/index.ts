@@ -46,14 +46,16 @@ export const publicApi = onCall({ invoker: 'public', memory: '512MiB' }, async (
   const now = new Date();
   const action = actionOf(request.data);
   const kind = action === 'submit' ? 'submit' : LOOKUPS.has(action) ? 'lookup' : null;
+  // Google's front end sets this from the connection, so a caller can't choose it.
+  const address = request.rawRequest?.ip || null;
   try {
     if (kind) {
-      const refusal = await throttled(fs, kind, now);
+      const refusal = await throttled(fs, kind, address, now);
       if (refusal) return { ok: false, error: refusal };
     }
     const reply = await publicCall(store, request.data, now);
-    if (kind === 'lookup' && !reply.ok && reply.notFound) await count(fs, 'lookup', now);
-    if (kind === 'submit' && reply.ok) await count(fs, 'submit', now);
+    if (kind === 'lookup' && !reply.ok && reply.notFound) await count(fs, 'lookup', address, now);
+    if (kind === 'submit' && reply.ok) await count(fs, 'submit', address, now);
     return reply;
   } catch (err) {
     return failed(err, `publicApi ${action}`);

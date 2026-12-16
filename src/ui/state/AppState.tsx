@@ -27,6 +27,13 @@ export interface AppState {
   call<T>(call: PublicCall): Promise<Reply<T>>;
   /** Fetches HR's letters again, for letters filed since. */
   refresh(): Promise<void>;
+  /**
+   * How far back HR's list goes (an ISO time): letters still open are always in
+   * it, older closed ones only after showAllLetters(). Null: every letter is loaded.
+   */
+  readonly lettersSince: string | null;
+  /** Fetches every letter ever filed, for HR looking further back. Kept until sign-out. */
+  showAllLetters(): Promise<void>;
   notify(message: ReactNode, tone?: ToastTone): void;
   /** Null when signed in, else why not. */
   signIn(email: string, password: string): Promise<string | null>;
@@ -55,7 +62,7 @@ export function useUser(): User {
 type Session =
   | { readonly state: 'starting' }
   | { readonly state: 'out'; readonly settings: Settings }
-  | { readonly state: 'hr'; readonly account: HrAccount; readonly db: Db }
+  | { readonly state: 'hr'; readonly account: HrAccount; readonly db: Db; readonly since: string | null }
   | { readonly state: 'failed'; readonly error: string; readonly account: HrAccount | null };
 
 function dbOf(data: HrData): Db {
@@ -104,6 +111,8 @@ export function AppStateProvider({ platform, backend, children }: { platform: Pl
   const loadRef = useRef<(who: HrAccount | null, quiet: boolean) => Promise<void>>(async () => {});
   const loadedAt = useRef(0);
   const account = useRef<HrAccount | null>(null);
+  /** HR asked for every letter, not only recent ones. */
+  const wantAll = useRef(false);
 
   // `show` keeps its identity; the object useToasts() returns does not.
   const { show } = toasts;
@@ -116,7 +125,7 @@ export function AppStateProvider({ platform, backend, children }: { platform: Pl
       const actedBefore = acted.current;
       if (!quiet) setSession({ state: 'starting' });
       const next: Session = who
-        ? await backend.hrCall<HrData>({ action: 'load' }).then((r) => (r.ok ? { state: 'hr', account: who, db: dbOf(r.value) } : { state: 'failed', error: r.error, account: who }))
+        ? await backend.hrCall<HrData>({ action: 'load', all: wantAll.current }).then((r) => (r.ok ? { state: 'hr', account: who, db: dbOf(r.value), since: r.value.since ?? null } : { state: 'failed', error: r.error, account: who }))
         : await backend.publicCall<Settings>({ action: 'settings' }).then((r) => (r.ok ? { state: 'out', settings: normalizeSettings(r.value) } : { state: 'failed', error: r.error, account: null }));
       if (mine !== ticket.current) return;
       if (quiet && next.state === 'failed') {
@@ -141,6 +150,7 @@ export function AppStateProvider({ platform, backend, children }: { platform: Pl
   useEffect(
     () =>
       backend.watch((who) => {
+        if (who?.uid !== account.current?.uid) wantAll.current = false;
         account.current = who;
         void loadRef.current(who, false);
       }),
@@ -148,6 +158,10 @@ export function AppStateProvider({ platform, backend, children }: { platform: Pl
   );
 
   const refresh = useCallback(() => load(account.current, true), [load]);
+  const showAllLetters = useCallback(async () => {
+    wantAll.current = true;
+    await load(account.current, true);
+  }, [load]);
 
   // New letters arrive on the server: fetch again when HR comes back to the window.
   useEffect(() => {
@@ -217,17 +231,17 @@ export function AppStateProvider({ platform, backend, children }: { platform: Pl
   }, [backend, load, notify]);
 
   const value = useMemo<AppState | null>(() => {
-    const base = { platform, backend, act, call, refresh, notify, signIn, signOut, setName, resetSampleData };
+    const base = { platform, backend, act, call, refresh, showAllLetters, notify, signIn, signOut, setName, resetSampleData };
     if (session.state === 'out') {
-      return { ...base, db: { requests: {}, absenceSlots: {}, counters: {}, settings: session.settings }, user: null, needsName: false, isOfficer: false, mayEditSettings: false };
+      return { ...base, db: { requests: {}, absenceSlots: {}, counters: {}, settings: session.settings }, user: null, needsName: false, isOfficer: false, mayEditSettings: false, lettersSince: null };
     }
     if (session.state === 'hr') {
       const user = userOf(session.account);
       const letter = session.db.settings.letter;
-      return { ...base, db: session.db, user, needsName: !session.account.name, isOfficer: isHrOfficer(letter, user), mayEditSettings: mayEditSettings(letter, user) };
+      return { ...base, db: session.db, lettersSince: session.since, user, needsName: !session.account.name, isOfficer: isHrOfficer(letter, user), mayEditSettings: mayEditSettings(letter, user) };
     }
     return null;
-  }, [session, platform, backend, act, call, refresh, notify, signIn, signOut, setName, resetSampleData]);
+  }, [session, platform, backend, act, call, refresh, showAllLetters, notify, signIn, signOut, setName, resetSampleData]);
 
   if (session.state === 'failed') {
     return (

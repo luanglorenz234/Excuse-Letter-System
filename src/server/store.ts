@@ -31,7 +31,17 @@ export interface Store {
    * Every letter, for HR's list. A store may leave out the signed-letter photo
    * and HR's signature (see summaryOf): the list never shows them, and the
    * review screen fetches the whole letter.
+   *
+   * With `since` (an ISO time): only letters still open (waiting or returned)
+   * and letters changed since then. Without it: every letter.
    */
-  allRequests(): Promise<AbsenceRequest[]>;
+  allRequests(since?: string | null): Promise<AbsenceRequest[]>;
   settings(): Promise<Settings>;
+}
+
+/** Letters HR still has to act on, or the filer still has to fix: always in HR's list. */
+export const OPEN_STATUSES = ['submitted', 'returned'] as const satisfies readonly AbsenceRequest['status'][];
+
+export function isOpenRequest(r: Pick<AbsenceRequest, 'status'>): boolean {
+  return (OPEN_STATUSES as readonly string[]).includes(r.status);
 }
