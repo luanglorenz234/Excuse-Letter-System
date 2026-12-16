@@ -6,28 +6,47 @@ https://github.com/luanglorenz234/Excuse-Letter-System/releases/latest
 Once installed, the app checks for a newer release at start and every 6 hours,
 and shows "Version X is ready" with **Install and restart**.
 
+## Version numbers
+
+Versions follow [semantic versioning](https://semver.org), MAJOR.MINOR.PATCH:
+
+| Bump | Example | When |
+| --- | --- | --- |
+| `patch` | 1.1.0 → 1.1.1 | Bug fixes, small wording or layout tweaks |
+| `minor` | 1.1.0 → 1.2.0 | New features; nothing people use goes away |
+| `major` | 1.1.0 → 2.0.0 | Changes how people use the app, or the server change needs everyone on the new app |
+
+A version only ever goes up, and each one is used once: installed apps ignore
+a release that isn't higher than theirs.
+
 ## Each release
 
-1. Make sure `main` is committed and the tests pass.
-2. Pick the new version (1.0.0 → 1.0.1 for fixes, 1.1.0 for new features) and run:
+1. As you work, write each change under **## Unreleased** in `CHANGELOG.md`
+   (Added / Changed / Fixed). Commit it with the change.
+2. When it's time to hand it out, make sure `main` is committed and the tests pass, then:
 
    ```powershell
-   npm run release -- 1.1.0
+   npm run release -- patch
    ```
 
-   This sets the version in `package.json`, `src-tauri/tauri.conf.json` and
-   `src-tauri/Cargo.toml`, commits it and tags it `v1.1.0`.
-3. Push the commit and the tag:
+   (or `minor`, `major`, or an exact version like `1.4.0`). This works out the
+   next version, sets it in `package.json`, `src-tauri/tauri.conf.json` and
+   `src-tauri/Cargo.toml`, moves the Unreleased notes under the new version in
+   `CHANGELOG.md`, commits, and tags it. It refuses if there are no notes.
+3. Push the commit and the tag, using the version it printed:
 
    ```powershell
-   git push origin main v1.1.0
+   git push origin main v1.1.1
    ```
 
 4. Watch **Actions → Release Windows App**. In about 15 minutes the release is
-   on the Releases page with the installer and `latest.json`.
+   on the Releases page with the installer and `latest.json`; its notes are that
+   version's section of `CHANGELOG.md`.
 
-If the build fails, fix it, delete the tag (`git tag -d v1.1.0` and
-`git push origin :refs/tags/v1.1.0`), and release the same version again.
+If the build fails before anything is published, fix it, delete the tag
+(`git tag -d v1.1.1` and `git push origin :refs/tags/v1.1.1`), and tag the
+fixed commit with the same version. Once a release is published and people may
+have installed it, never reuse its number: release the next patch instead.
 
 ## The signing key (once, and keep it safe)
 
