@@ -12,6 +12,8 @@ that section into the new version, and it becomes the release notes on GitHub.
 
 ## Unreleased
 
+## 1.2.0 - 2026-12-16
+
 ### Added
 - **Summary** for HR: approved absences in a month by department and by person, with CSV export.
 - After sending a letter, **What happens next** explains the steps, including that nobody is messaged when HR decides.
